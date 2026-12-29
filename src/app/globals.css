@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/*
+ * Quiet on purpose: near-white, ink, and one thin line, so the only strong
+ * colour on a screen is the shop's own card. Green means a reward is ready,
+ * amber means someone has gone quiet, red means something went wrong or can't
+ * be undone. Nothing else uses them.
+ */
+@theme {
+  --color-paper: #fafaf8;
+  --color-surface: #ffffff;
+  --color-sunken: #f1f1ed;
+  --color-line: #e6e6e0;
+  /* Borders of things you type in or choose: 3:1 on white. */
+  --color-field: #8a8b83;
+
+  --color-ink: #191a17;
+  --color-ink-hover: #3a3c36;
+  --color-muted: #62645c;
+
+  --color-good: #17633c;
+  --color-good-tint: #e0f2e7;
+  --color-quiet: #7d4700;
+  --color-quiet-tint: #fdeed6;
+  --color-alert: #b0251d;
+  --color-alert-tint: #fcebe9;
+
+  /* The scanner is dark, as it sits next to a camera picture. */
+  --color-night: #121310;
+  --color-on-night: #f7f7f4;
+  --color-on-night-soft: #b9bbb1;
+
+  --radius-control: 12px;
+  --radius-panel: 20px;
+
+  /* A stamp card lying on the page. */
+  --shadow-card: 0 24px 40px -24px rgb(25 26 23 / 0.45), 0 0 0 1px rgb(25 26 23 / 0.06);
+
+  --animate-stamp: stamp 0.45s ease-out;
+  @keyframes stamp {
+    from {
+      transform: scale(1.7) rotate(-18deg);
+      opacity: 0;
+    }
+    70% {
+      transform: scale(0.92);
+    }
+  }
+  --animate-arrive: arrive 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  @keyframes arrive {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  /* The logo (src/components/logo.tsx). */
+  --color-logo: #061842;
+  --color-logo-node-from: #41859d;
+  --color-logo-node-to: #835eb4;
+}
+
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
