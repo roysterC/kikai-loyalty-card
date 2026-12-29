@@ -216,7 +216,11 @@ test("a Google card is made, follows the stamps, and is retired when the custome
   expect(createVerify("RSA-SHA256").update(`${head}.${claims}`).verify(googleKey.publicKey, signature, "base64url")).toBe(true);
   expect(JSON.parse(Buffer.from(claims, "base64url").toString()).payload.loyaltyObjects).toEqual([{ id: `338800.card-${c.id}`, classId: `338800.shop-${s.businessId}` }]);
   expect(link.length).toBeLessThan(1800);
-  expect(saved()).toMatchObject({ state: "ACTIVE", accountName: "Ravi", loyaltyPoints: { balance: { string: "1/6" } }, barcode: { value: `KS1:${c.code}` } });
+  expect(saved()).toMatchObject({ state: "ACTIVE", accountName: "Ravi", loyaltyPoints: { balance: { string: "1/6" } }, barcode: { value: `KS1:${c.code}`, alternateText: "Show this at the till" } });
+  // Every field the shop's template points at is really on the card, or Google shows a gap.
+  const shown = JSON.stringify(store.get(`loyaltyClass/338800.shop-${s.businessId}`)).match(/object\.\w+(\.uris)?\['\w+'\]/g)!;
+  expect(shown).toHaveLength(4);
+  for (const field of shown) expect(JSON.stringify(saved())).toContain(`"id":"${field.match(/'(\w+)'/)![1]}"`);
   expect(JSON.stringify([...store])).not.toContain(c.email);
   expect(asked.every((a) => !a.body.notifyPreference)).toBe(true);
 
