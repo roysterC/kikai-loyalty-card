@@ -188,7 +188,8 @@ export function Designer({ saved, published, draftKey }: { saved: CardDesign; pu
           {part === "stamp" && (
             <>
               <Group label="Stamp">
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2">
+                {/* Without its own width, Safari makes this one column when the tab opens. */}
+                <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(48px,1fr))] gap-2">
                   {stampChoices.map((name) => (
                     <Choice key={name} on={name === design.stamp} aria-label={name} onClick={() => change({ stamp: name })} className="aspect-square min-h-0! px-0!">
                       <svg aria-hidden="true" width="26" height="26" fill="currentColor">
