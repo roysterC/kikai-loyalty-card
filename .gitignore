@@ -1,0 +1,26 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets: this repository is public
+.env*
+!.env.example
+*.pem
+*.p12
+*.p8
+*.key
+*.cer
+*service-account*.json
+
+# misc
+.DS_Store
+npm-debug.log*
+.vercel
+
+# Copied from zxing-wasm by npm install
+/public/zxing_reader.wasm
