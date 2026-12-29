@@ -1,0 +1,131 @@
+import { randomBytes } from "node:crypto";
+import type { CardDesign } from "./card-design";
+import { db, withBusiness } from "./db";
+import { ownGap, quietFrom } from "./quiet";
+
+const newKey = () => randomBytes(16).toString("base64url");
+
+/** Marks our codes, so the scanner can tell a stamp card from any other QR code. */
+export const CODE_PREFIX = "KS1:";
+
+export type JoinResult = { pageKey: string; isNew: boolean };
+
+/**
+ * Gives someone a card. An address that already has one gets nothing new: the
+ * caller emails them their link and never shows it, as anyone can type an address.
+ */
+export function join(businessId: string, name: string, email: string, offersWording: string | null): Promise<JoinResult> {
+  return withBusiness(businessId, async (client) => {
+    const added = await client.query<{ id: string; page_key: string }>(
+      "insert into customers (business_id, name, email, card_code, page_key) values ($1, $2, $3, $4, $5) on conflict (business_id, email) do nothing returning id, page_key",
+      [businessId, name, email, newKey(), newKey()],
+    );
+    if (!added.rows.length) {
+      const { rows } = await client.query<{ page_key: string }>("select page_key from customers where business_id = $1 and email = $2", [businessId, email]);
+      return { pageKey: rows[0].page_key, isNew: false };
+    }
+    if (offersWording) await client.query("insert into consents (business_id, customer_id, wording) values ($1, $2, $3)", [businessId, added.rows[0].id, offersWording]);
+    return { pageKey: added.rows[0].page_key, isNew: true };
+  });
+}
+
+export type CardPage = { customerId: string; businessId: string; business: string; joinCode: string; design: CardDesign; name: string; code: string; count: number; offers: boolean };
+
+/** A customer's own card, for whoever holds its link. */
+export async function cardByKey(pageKey: string): Promise<CardPage | null> {
+  const { rows } = await db().query<CardPage>(
+    `select c.id as "customerId", c.business_id as "businessId", b.name as business, p.join_code as "joinCode", p.design, c.name, c.card_code as code,
+            (select coalesce(sum(amount), 0)::int from ledger where customer_id = c.id) as count,
+            exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers
+     from customers c join businesses b on b.id = c.business_id join programmes p on p.business_id = c.business_id
+     where c.page_key = $1`,
+    [pageKey],
+  );
+  return rows[0] ?? null;
+}
+
+/** Only the count, for a card page that's checking whether its stamp has landed. Null if the card has gone. */
+export async function countByKey(pageKey: string): Promise<number | null> {
+  const { rows } = await db().query<{ count: number }>("select (select coalesce(sum(amount), 0)::int from ledger where customer_id = c.id) as count from customers c where page_key = $1", [pageKey]);
+  return rows[0]?.count ?? null;
+}
+
+export async function setOffers(businessId: string, customerId: string, wording: string | null) {
+  await withBusiness(businessId, async (client) => {
+    if (!wording) return void (await client.query("update consents set withdrawn_at = now() where business_id = $1 and customer_id = $2 and withdrawn_at is null", [businessId, customerId]));
+    await client.query(
+      `insert into consents (business_id, customer_id, wording)
+       select $1, $2, $3 where not exists (select from consents where customer_id = $2 and withdrawn_at is null)`,
+      [businessId, customerId, wording],
+    );
+  });
+}
+
+/** Removes someone and everything about them. */
+export async function removeCustomer(businessId: string, customerId: string) {
+  await withBusiness(businessId, (client) => client.query("delete from customers where business_id = $1 and id = $2", [businessId, customerId]));
+}
+
+export type Customer = {
+  id: string;
+  name: string;
+  email: string;
+  count: number;
+  joined: Date;
+  visits: number;
+  lastStamp: Date | null;
+  quietFrom: Date | null;
+  offers: boolean;
+};
+
+/**
+ * Everyone with a card. Visits are days, by the clock in the UK, with a stamp
+ * or a reward that wasn't undone.
+ */
+export function listCustomers(businessId: string, usualGapDays: number): Promise<Customer[]> {
+  return withBusiness(businessId, async (client) => {
+    const { rows } = await client.query<Omit<Customer, "visits" | "lastStamp" | "quietFrom"> & { days: Date[] }>(
+      `select c.id, c.name, c.email, c.created_at as joined, coalesce(l.count, 0)::int as count, coalesce(l.days, '{}') as days,
+              exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers
+       from customers c left join (
+         select customer_id, sum(n) as count, array_agg(at order by at) filter (where at is not null) as days
+         from (
+           select customer_id, sum(amount) as n,
+                  max(created_at) filter (where kind <> 'undo' and not exists (select from ledger u where u.undoes = e.id)) as at
+           from ledger e where business_id = $1
+           group by customer_id, (created_at at time zone 'Europe/London')::date
+         ) by_day group by customer_id
+       ) l on l.customer_id = c.id
+       where c.business_id = $1
+       order by c.created_at desc`,
+      [businessId],
+    );
+    return rows.map(({ days, ...c }) => ({ ...c, visits: days.length, lastStamp: days.at(-1) ?? null, quietFrom: quietFrom(days, usualGapDays) }));
+  });
+}
+
+export type Entry = { id: string; kind: "stamp" | "reward" | "undo"; amount: number; reward: string | null; note: string | null; scanner: string | null; undone: boolean; undoes: string | null; at: Date };
+
+export type CustomerDetail = { id: string; name: string; email: string; joined: Date; count: number; offers: boolean; usualGap: number | null; history: Entry[] };
+
+export function getCustomer(businessId: string, customerId: string): Promise<CustomerDetail | null> {
+  return withBusiness(businessId, async (client) => {
+    const { rows } = await client.query<Omit<CustomerDetail, "count" | "usualGap" | "history">>(
+      `select id, name, email, created_at as joined, exists (select from consents where customer_id = customers.id and withdrawn_at is null) as offers
+       from customers where business_id = $1 and id = $2`,
+      [businessId, customerId],
+    );
+    if (!rows.length) return null;
+    const { rows: history } = await client.query<Entry>(
+      `select l.id, l.kind, l.amount, l.reward, l.note, s.name as scanner, l.undoes, l.created_at as at,
+              exists (select from ledger u where u.undoes = l.id) as undone
+       from ledger l left join scanners s on s.id = l.scanner_id where l.customer_id = $1 order by l.id desc`,
+      [customerId],
+    );
+    const visits = new Map<string, Date>();
+    for (const e of history) if (e.kind !== "undo" && !e.undone) visits.set(ukDay(e.at), e.at);
+    return { ...rows[0], count: history.reduce((n, e) => n + e.amount, 0), usualGap: ownGap([...visits.values()].reverse()), history };
+  });
+}
+
+const ukDay = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: "Europe/London" });
