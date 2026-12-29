@@ -1,10 +1,12 @@
 import type { PoolClient } from "pg";
 import type { CardDesign } from "./card-design";
 import { withBusiness } from "./db";
+import { changed } from "./wallet/card";
 
 /**
  * Every change to a card goes through here, and every change is a new row in
- * the ledger. The balance is never stored, only added up.
+ * the ledger. The balance is never stored, only added up. Follow any of these
+ * with sendUpdates, so cards in phones' wallets change too.
  */
 export type Card = { customerId: string; name: string; count: number; goal: number; reward: string };
 
@@ -46,6 +48,7 @@ async function add(client: PoolClient, businessId: string, customerId: string, {
     "insert into ledger (business_id, customer_id, kind, amount, reward, scan_id, scanner_id, note, undoes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id",
     [businessId, customerId, kind, amount, reward ?? null, scanId ?? null, "scannerId" in by ? by.scannerId : null, "note" in by ? by.note : null, undoes ?? null],
   );
+  await changed(client, businessId, customerId);
   return rows[0].id;
 }
 

@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { button, Check, Panel, Problem } from "@/components/ui";
 import { changeOffers, removeMyCard } from "./actions";
 
-export function Options({ pageKey, offers, wording }: { pageKey: string; offers: boolean; wording: string }) {
+export function Options({ pageKey, inWallet, offers, wording }: { pageKey: string; inWallet: boolean; offers: boolean; wording: string }) {
   const [on, setOn] = useOptimistic(offers);
   const [, start] = useTransition();
   const [sure, setSure] = useState(false);
@@ -29,7 +29,7 @@ export function Options({ pageKey, offers, wording }: { pageKey: string; offers:
       {problem && <Problem>That didn’t save. Check your connection and try again.</Problem>}
       {sure ? (
         <form action={removeMyCard.bind(null, pageKey)} className="flex flex-col gap-3 border-t border-line pt-4">
-          <p>This deletes your card, your stamps and your details for good.</p>
+          <p>This deletes your card, your stamps and your details for good.{inWallet && " Delete the card from your phone’s wallet too."}</p>
           <div className="flex flex-wrap gap-2">
             <Submit look="danger" busy="Removing…">
               Remove

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { apple } from "@/lib/wallet/apple";
+import { google } from "@/lib/wallet/google";
 
 export const metadata: Metadata = { title: "Your privacy" };
 
 /** For customers with a stamp card. Plain words, and only what the app does: change it when the app changes. */
 export default function Privacy() {
   const contact = process.env.CONTACT_EMAIL;
+  // Built once, so redeploy after turning a wallet on.
+  const wallets = [apple() && "Apple Wallet", google() && "Google Wallet"].filter(Boolean).join(" or ");
   return (
     <main className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 py-10 sm:py-14">
       <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.025em]">Your stamp card and your privacy</h1>
@@ -23,6 +27,13 @@ export default function Privacy() {
       <Part title="Emails">
         <p>We email you your card when you get it. The shop can only email you offers if you tick the box, and you can untick it on your card at any time.</p>
       </Part>
+      {wallets && (
+        <Part title="Your phone’s wallet">
+          <p>If you add your card to {wallets}, that company holds what the card shows: your first name, your stamps and the card’s code. It never gets your email address from us.</p>
+          {!!apple() && <p>With Apple, your iPhone also gives us a code that lets us tell it when your card changes. We delete it when you take the card out of your wallet.</p>}
+          <p>You get an alert when your card is stamped or you get a reward, and never for adverts. You can turn alerts off in your wallet.</p>
+        </Part>
+      )}
       <Part title="Cookies">
         <p>One, so scanning the shop’s sign again opens your card. Nothing here tracks you, and there are no adverts.</p>
       </Part>
