@@ -79,12 +79,15 @@ export const loyaltyClass = (card: WalletCard) => ({
   issuerName: ISSUER,
   programName: card.design.name,
   programLogo: picture(card, "logo", `${card.design.name} logo`),
+  accountNameLabel: "Customer",
   hexBackgroundColor: themeOf(card.design.colour).body,
   countryCode: "GB",
   reviewStatus: "UNDER_REVIEW",
   multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
   classTemplateInfo: {
     cardTemplateOverride: { cardRowTemplateInfos: [{ twoItems: { startItem: show("loyaltyPoints.balance"), endItem: show("accountName") } }, { oneItem: { item: show("textModulesData['reward']") } }] },
+    // Under the card. Left alone, Google repeats what the card already says.
+    detailsTemplateOverride: { detailsItemInfos: ["textModulesData['news']", "linksModuleData.uris['page']", "linksModuleData.uris['privacy']"].map((field) => ({ item: show(field) })) },
   },
 });
 
@@ -95,7 +98,8 @@ export const loyaltyObject = (card: WalletCard, classId: string) => ({
   accountName: card.name,
   loyaltyPoints: { label: "Stamps", balance: { string: `${filled(card)}/${card.design.goal}` } },
   heroImage: picture(card, `stamps-${filled(card)}`, `${filled(card)} of ${card.design.goal} stamps`),
-  barcode: { type: "QR_CODE", value: card.code },
+  // Without words of ours, Google prints the code itself.
+  barcode: { type: "QR_CODE", value: card.code, alternateText: "Show this at the till" },
   textModulesData: [
     { id: "reward", header: towards(card), body: card.design.reward },
     { id: "news", header: "Latest", body: news(card) },
