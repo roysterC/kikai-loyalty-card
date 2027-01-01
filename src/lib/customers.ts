@@ -2,11 +2,23 @@ import { randomBytes } from "node:crypto";
 import type { CardDesign } from "./card-design";
 import { db, withBusiness } from "./db";
 import { ownGap, quietFrom } from "./quiet";
+import { isKey } from "./text";
+import { appUrl } from "./urls";
 
 const newKey = () => randomBytes(16).toString("base64url");
 
-/** Marks our codes, so the scanner can tell a stamp card from any other QR code. */
-export const CODE_PREFIX = "KS1:";
+/** What a card's QR code says: a link, so a phone's own camera can open it as well as our scanner. */
+export const cardLink = (code: string) => appUrl(`/s/${code}`);
+
+/**
+ * The card's code from whatever the scanner read, or null if it isn't one of
+ * our cards. Any host will do, as the address may change and the code is what
+ * counts. Cards used to say "KS1:" and the code, and people keep screenshots.
+ */
+export function codeFrom(text: string): string | null {
+  const code = /^(?:KS1:|https?:\/\/[^/]+\/s\/)([\w-]+)$/.exec(text)?.[1];
+  return isKey(code) ? code : null;
+}
 
 export type JoinResult = { pageKey: string; isNew: boolean };
 

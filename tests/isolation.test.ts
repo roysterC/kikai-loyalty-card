@@ -4,7 +4,7 @@ import { getCustomer, listCustomers, removeCustomer, setOffers } from "@/lib/cus
 import { db, withBusiness } from "@/lib/db";
 import { getProgramme } from "@/lib/programmes";
 import { listScanners, switchOff } from "@/lib/scanners";
-import { addStamp, giveReward, scan, undo } from "@/lib/stamps";
+import { addStamp, giveReward, look, scan, undo } from "@/lib/stamps";
 import { customer, ledger, shop } from "./helpers";
 
 let ours: Awaited<ReturnType<typeof shop>>, theirs: typeof ours, theirCustomer: Awaited<ReturnType<typeof customer>>;
@@ -12,7 +12,7 @@ beforeAll(async () => {
   [ours, theirs] = [await shop("Ours"), await shop("Theirs")];
   await customer(ours.businessId);
   theirCustomer = await customer(theirs.businessId);
-  await scan(theirs.businessId, theirCustomer.code, randomUUID(), theirs.scannerId);
+  await scan(theirs.businessId, theirCustomer.code, randomUUID(), { scannerId: theirs.scannerId });
   await setOffers(theirs.businessId, theirCustomer.id, "Yes");
 });
 
@@ -67,7 +67,8 @@ test("the app's own functions treat another shop's customer as unknown", async (
   const before = await ledger(theirCustomer.id);
   const owner = { owner: true, note: null } as const;
   const { rows } = await db().query("select id from ledger where customer_id = $1", [theirCustomer.id]);
-  expect(await scan(ours.businessId, theirCustomer.code, randomUUID(), ours.scannerId)).toEqual({ result: "unknown" });
+  expect(await look(ours.businessId, theirCustomer.code)).toBeNull();
+  expect(await scan(ours.businessId, theirCustomer.code, randomUUID(), { scannerId: ours.scannerId })).toEqual({ result: "unknown" });
   expect(await addStamp(ours.businessId, theirCustomer.id, randomUUID(), null)).toEqual({ result: "unknown" });
   expect(await giveReward(ours.businessId, theirCustomer.id, randomUUID(), owner)).toEqual({ result: "unknown" });
   expect(await undo(ours.businessId, theirCustomer.id, rows[0].id, owner)).toEqual({ result: "unknown" });

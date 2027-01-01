@@ -40,6 +40,7 @@ end in `_test`.
 | --- | --- |
 | `src/app/(owner)` | The owner's pages: customers, card, scanner, settings |
 | `src/app/scan` | The hands-free scanner |
+| `src/app/s/[code]` | Where a card's own code leads: stamp it from a phone's camera |
 | `src/app/j/[code]` | Where the counter sign leads: get a card |
 | `src/app/c/[key]` | A customer's own card |
 | `src/lib/stamps.ts` | Every rule about stamps and rewards |

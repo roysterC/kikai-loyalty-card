@@ -55,8 +55,16 @@ async function repeated(client: PoolClient, businessId: string, scanId: string) 
   return rows[0];
 }
 
-/** A card held up to the scanner. */
-export function scan(businessId: string, code: string, scanId: string, scannerId: string): Promise<ScanResult> {
+/** A card as it stands, for a screen that asks before it stamps. Null if it isn't from this shop. */
+export function look(businessId: string, code: string): Promise<Card | null> {
+  return withBusiness(businessId, async (client) => {
+    const card = await hold(client, businessId, { code });
+    return card && cardOf(card);
+  });
+}
+
+/** A card held up to the scanner, or opened with a phone's own camera. */
+export function scan(businessId: string, code: string, scanId: string, by: By): Promise<ScanResult> {
   return withBusiness(businessId, async (client) => {
     const card = await hold(client, businessId, { code });
     if (!card) return { result: "unknown" };
@@ -70,7 +78,7 @@ export function scan(businessId: string, code: string, scanId: string, scannerId
       [card.customerId, card.minGapMinutes],
     );
     if (recent.rowCount) return { result: "too_soon", ...cardOf(card) };
-    const ledgerId = await add(client, businessId, card.customerId, { kind: "stamp", amount: 1, scanId, by: { scannerId } });
+    const ledgerId = await add(client, businessId, card.customerId, { kind: "stamp", amount: 1, scanId, by });
     return { result: "stamped", ledgerId, ...cardOf(card, 1) };
   });
 }

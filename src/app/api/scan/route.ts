@@ -1,7 +1,7 @@
-import { CODE_PREFIX } from "@/lib/customers";
+import { codeFrom } from "@/lib/customers";
 import { currentScanner } from "@/lib/scanner-session";
 import { giveReward, scan, undo, type ScanResult } from "@/lib/stamps";
-import { isKey, isLedgerId, isUuid } from "@/lib/text";
+import { isLedgerId, isUuid } from "@/lib/text";
 
 export type ScanAnswer = ScanResult | { result: "switched_off" };
 
@@ -19,9 +19,8 @@ export async function POST(request: Request) {
   const by = { scannerId: scanner.id };
 
   if (body?.do === "scan" && typeof body.code === "string" && isUuid(body.scanId)) {
-    const code = body.code.slice(CODE_PREFIX.length);
-    if (!body.code.startsWith(CODE_PREFIX) || !isKey(code)) return answer({ result: "unknown" });
-    return answer(await scan(scanner.businessId, code, body.scanId, scanner.id));
+    const code = codeFrom(body.code);
+    return answer(code ? await scan(scanner.businessId, code, body.scanId, by) : { result: "unknown" });
   }
   if (body?.do === "reward" && isUuid(body.customerId) && isUuid(body.scanId)) return answer(await giveReward(scanner.businessId, body.customerId, body.scanId, by));
   if (body?.do === "undo" && isUuid(body.customerId) && isLedgerId(body.ledgerId)) return answer(await undo(scanner.businessId, body.customerId, body.ledgerId, by));

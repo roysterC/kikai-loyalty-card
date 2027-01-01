@@ -67,6 +67,10 @@ export default async function ScannerPage({ searchParams }: PageProps<"/scanner"
         </div>
       )}
 
+      <p className="text-muted">
+        No scanner to hand? Point this phone’s own camera at a customer’s card and open the link. You’ll be asked before anything is stamped.
+      </p>
+
       {scanners.length > 0 && (
         <section aria-labelledby="phones" className="flex flex-col gap-3">
           <h2 id="phones" className="text-xl font-semibold tracking-[-0.015em]">
