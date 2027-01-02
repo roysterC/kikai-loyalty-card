@@ -2,11 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** A card designed on our website, which arrives after the # as #card= so it never reaches a server's logs. Takes it out of the address. */
+export function cardInAddress(): string | null {
+  if (!location.hash.startsWith("#card=")) return null;
+  const card = location.hash.slice(6);
+  history.replaceState(null, "", location.pathname);
+  return decodeURIComponent(card);
+}
+
 /**
  * Something being changed, which waits in this tab until it's saved, so
  * looking at another page doesn't lose it. `read` checks what comes back.
- * A card designed on our website arrives after the # as #card=, so it never
- * reaches a server's logs.
+ * A card from our website opens here, straight from the address or as left by
+ * the sign-in page, which has to last longer: the link it emails opens a new tab.
  */
 export function useKept<T>(key: string, first: T, read: (found: unknown) => T | null) {
   const [value, setValue] = useState(first);
@@ -21,9 +29,7 @@ export function useKept<T>(key: string, first: T, read: (found: unknown) => T | 
   useEffect(() => {
     const open = () => {
       try {
-        const fromSite = location.hash.startsWith("#card=") ? decodeURIComponent(location.hash.slice(6)) : null;
-        if (fromSite) history.replaceState(null, "", location.pathname);
-        const found = fromSite ?? sessionStorage.getItem(key);
+        const found = cardInAddress() ?? sessionStorage.getItem(key) ?? localStorage.getItem(key);
         const next = found && read(JSON.parse(found));
         if (next) set(next);
       } catch {}
@@ -54,6 +60,7 @@ export function useKept<T>(key: string, first: T, read: (found: unknown) => T | 
       clearTimeout(waiting.current);
       try {
         sessionStorage.removeItem(key);
+        localStorage.removeItem(key);
       } catch {}
     },
   };
