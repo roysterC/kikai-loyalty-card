@@ -36,7 +36,7 @@ export async function openLink(form: FormData) {
   const session = await spendLink(String(form.get("token") ?? ""));
   if (!session) redirect("/sign-in/link");
   await setSession(session);
-  redirect("/");
+  redirect("/home");
 }
 
 export async function signOut() {

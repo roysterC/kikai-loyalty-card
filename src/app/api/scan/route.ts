@@ -1,8 +1,8 @@
 import { after } from "next/server";
-import { CODE_PREFIX } from "@/lib/customers";
+import { codeFrom } from "@/lib/customers";
 import { currentScanner } from "@/lib/scanner-session";
 import { giveReward, scan, undo, type ScanResult } from "@/lib/stamps";
-import { isKey, isLedgerId, isUuid } from "@/lib/text";
+import { isLedgerId, isUuid } from "@/lib/text";
 import { sendUpdates } from "@/lib/wallet/updates";
 
 /** The answer goes back at once. The rest is for telling phones' wallets afterwards. */
@@ -25,9 +25,8 @@ export async function POST(request: Request) {
   after(() => sendUpdates());
 
   if (body?.do === "scan" && typeof body.code === "string" && isUuid(body.scanId)) {
-    const code = body.code.slice(CODE_PREFIX.length);
-    if (!body.code.startsWith(CODE_PREFIX) || !isKey(code)) return answer({ result: "unknown" });
-    return answer(await scan(scanner.businessId, code, body.scanId, scanner.id));
+    const code = codeFrom(body.code);
+    return answer(code ? await scan(scanner.businessId, code, body.scanId, by) : { result: "unknown" });
   }
   if (body?.do === "reward" && isUuid(body.customerId) && isUuid(body.scanId)) return answer(await giveReward(scanner.businessId, body.customerId, body.scanId, by));
   if (body?.do === "undo" && isUuid(body.customerId) && isLedgerId(body.ledgerId)) return answer(await undo(scanner.businessId, body.customerId, body.ledgerId, by));

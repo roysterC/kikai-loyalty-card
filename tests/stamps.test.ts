@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import { midSentence, parseDesign } from "@/lib/card-design";
-import { countByKey, getCustomer, join, listCustomers, removeCustomer } from "@/lib/customers";
+import { cardLink, codeFrom, countByKey, getCustomer, join, listCustomers, removeCustomer } from "@/lib/customers";
 import { db } from "@/lib/db";
 import { getProgramme, saveDesign, saveSettings } from "@/lib/programmes";
 import { claimLink, linkForPhone, scannerOf, switchOff } from "@/lib/scanners";
-import { addStamp, giveReward, scan, undo } from "@/lib/stamps";
+import { addStamp, giveReward, look, scan, undo } from "@/lib/stamps";
 import { customer, ledger, longAgo, shop } from "./helpers";
 
 let s: Awaited<ReturnType<typeof shop>>, c: Awaited<ReturnType<typeof customer>>;
@@ -13,7 +13,7 @@ beforeEach(async () => {
   s = await shop();
   c = await customer(s.businessId);
 });
-const stamp = (scanId: string = randomUUID()) => scan(s.businessId, c.code, scanId, s.scannerId);
+const stamp = (scanId: string = randomUUID()) => scan(s.businessId, c.code, scanId, { scannerId: s.scannerId });
 const owner = { owner: true, note: null } as const;
 const fill = async (n = 6) => {
   for (let i = 0; i < n; i++) await addStamp(s.businessId, c.id, randomUUID(), null);
@@ -36,6 +36,21 @@ test("a full card is earned, claimed and starts again", async () => {
 test("the same visit is stamped once", async () => {
   expect(await stamp()).toMatchObject({ result: "stamped" });
   expect(await stamp()).toMatchObject({ result: "too_soon", count: 1 });
+});
+
+test("a card opened with the owner's own camera follows the same rules", async () => {
+  expect(await look(s.businessId, c.code)).toMatchObject({ name: "Ravi", count: 0, goal: 6 });
+  expect(await ledger(c.id)).toHaveLength(0);
+  const by = { owner: true, note: "Phone camera" } as const;
+  expect(await scan(s.businessId, c.code, randomUUID(), by)).toMatchObject({ result: "stamped", count: 1 });
+  expect(await stamp()).toMatchObject({ result: "too_soon", count: 1 });
+  expect((await getCustomer(s.businessId, c.id, 42))!.history[0]).toMatchObject({ scanner: null, note: "Phone camera" });
+});
+
+test("the scanner reads a card's link and the codes cards used to have, and nothing else", () => {
+  expect(cardLink(c.code)).toBe(`https://stamps.test/s/${c.code}`);
+  for (const ours of [cardLink(c.code), `KS1:${c.code}`]) expect(codeFrom(ours)).toBe(c.code);
+  for (const other of ["", c.code, "https://stamps.test/", `https://stamps.test/c/${c.code}`, "https://stamps.test/s/short", `javascript:/s/${c.code}`]) expect(codeFrom(other)).toBeNull();
 });
 
 test("a scan sent twice, because the answer was lost, counts once", async () => {
@@ -73,7 +88,7 @@ test("lowering the goal keeps everyone's stamps, and what's over carries on", as
 test("a saved design comes back the same, and one we can't draw is refused", async () => {
   const { design } = await getProgramme(s.businessId);
   expect(parseDesign(design)).toEqual(design);
-  for (const bad of [null, "x", { ...design, goal: 7 }, { ...design, colour: "red;" }, { ...design, stamp: "nope" }]) expect(parseDesign(bad)).toBeNull();
+  for (const bad of [null, "x", { ...design, goal: 21 }, { ...design, colour: "red;" }, { ...design, stamp: "nope" }]) expect(parseDesign(bad)).toBeNull();
   expect(parseDesign({ ...design, logo: "https://example.com/x.jpg" })).not.toHaveProperty("logo");
 });
 
@@ -82,7 +97,7 @@ test("rewards read properly in a sentence", () => {
 });
 
 test("the owner's shortest gap is used", async () => {
-  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42, weeklyEmail: true });
+  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42 });
   await stamp();
   expect(await stamp()).toMatchObject({ result: "stamped", count: 2 });
 });
@@ -110,7 +125,7 @@ test("a scanner can only undo its own recent work; the owner can undo anything",
 test("a stamp spent on a reward can't be undone until the reward is", async () => {
   await fill();
   await giveReward(s.businessId, c.id, randomUUID(), owner);
-  const [reward, , , , , , firstStamp] = (await getCustomer(s.businessId, c.id))!.history;
+  const [reward, , , , , , firstStamp] = (await getCustomer(s.businessId, c.id, 42))!.history;
   expect(await undo(s.businessId, c.id, firstStamp.id, owner)).toEqual({ result: "not_now" });
   expect(await undo(s.businessId, c.id, reward.id, owner)).toMatchObject({ result: "undone", count: 6 });
   expect(await undo(s.businessId, c.id, firstStamp.id, owner)).toMatchObject({ result: "undone", count: 5 });
@@ -140,7 +155,7 @@ test("removing someone removes every trace of them", async () => {
 });
 
 test("visits are counted by day, without undone stamps", async () => {
-  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42, weeklyEmail: true });
+  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42 });
   await stamp();
   await stamp();
   await longAgo(c.id, "3 days");

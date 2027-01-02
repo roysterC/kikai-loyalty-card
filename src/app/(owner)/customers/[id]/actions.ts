@@ -39,5 +39,5 @@ export async function remove(customerId: string) {
   const { businessId } = await requireBusiness();
   if (isUuid(customerId)) await removeCustomer(businessId, customerId);
   after(() => sendUpdates());
-  redirect("/");
+  redirect("/customers");
 }

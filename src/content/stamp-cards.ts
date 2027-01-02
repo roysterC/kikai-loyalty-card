@@ -27,18 +27,29 @@ export const THEMES = {
   clay: theme("#a9431f", "#ffffff", "#86310f", "#ffc79e", "#ffe9c9"),
 };
 
-/** The business name's lettering. Fonts are loaded in src/components/card/fonts.ts; `scale` evens out their widths. */
+/** The lettering for the business's name. Fonts are loaded in src/components/card/fonts.ts; `scale` evens out their widths. */
 export const FACES = {
-  plain: { font: "var(--font-geist-sans)", weight: 600, tracking: "-0.02em", scale: 1 },
-  tall: { font: "var(--font-tall)", weight: 400, tracking: "0.02em", scale: 1.05 },
-  chunky: { font: "var(--font-chunky)", weight: 400, tracking: "-0.01em", scale: 1.02 },
-  fine: { font: "var(--font-fine)", weight: 400, tracking: "0.03em", scale: 1.18 },
-  wide: { font: "var(--font-wide)", weight: 600, tracking: "-0.04em", scale: 0.82 },
+  plain: { label: "Modern", font: "var(--font-geist-sans)", weight: 600, tracking: "-0.02em", scale: 1 },
+  classic: { label: "Classic", font: "var(--font-classic)", weight: 600, tracking: "-0.01em", scale: 1 },
+  soft: { label: "Soft", font: "var(--font-soft)", weight: 700, tracking: "-0.02em", scale: 1.04 },
+  fine: { label: "Elegant", font: "var(--font-fine)", weight: 400, tracking: "0.03em", scale: 1.18 },
+  rounded: { label: "Rounded", font: "var(--font-rounded)", weight: 600, tracking: "0", scale: 1.04 },
+  grotesk: { label: "Grotesk", font: "var(--font-grotesk)", weight: 700, tracking: "-0.03em", scale: 1.04 },
+  typewriter: { label: "Typewriter", font: "var(--font-typewriter)", weight: 400, tracking: "-0.02em", scale: 0.96 },
+  handwritten: { label: "Handwritten", font: "var(--font-handwritten)", weight: 700, tracking: "0", scale: 1.34 },
+  geometric: { label: "Geometric", font: "var(--font-geometric)", weight: 600, tracking: "-0.01em", scale: 1.08 },
+  luxury: { label: "Luxury", font: "var(--font-luxury)", weight: 600, tracking: "0.02em", scale: 0.94 },
+  wide: { label: "Statement", font: "var(--font-wide)", weight: 600, tracking: "-0.04em", scale: 0.82 },
+  tall: { label: "Bold", font: "var(--font-tall)", weight: 400, tracking: "0.02em", scale: 1.05 },
+  chunky: { label: "Retro", font: "var(--font-chunky)", weight: 400, tracking: "-0.01em", scale: 1.02 },
+  script: { label: "Script", font: "var(--font-script)", weight: 400, tracking: "0", scale: 0.98 },
 };
 
-export const LOOKS = { art: "Artwork", icons: "Icon pattern", photo: "Your photo", plain: "Plain" };
+/** What's behind the stamps. */
+export const LOOKS = { art: "Artwork", icons: "Icon pattern", photo: "Your picture", plain: "Plain" };
 
-export const GOALS = [6, 8, 10] as const;
+/** How many stamps can fill a card, and what a new one starts at. */
+export const GOAL = { least: 3, most: 20, first: 8 };
 
 /** Every icon that can be a stamp. */
 export const STAMPS = [
@@ -50,15 +61,15 @@ export type ThemeName = keyof typeof THEMES;
 export type FaceName = keyof typeof FACES;
 export type LookName = keyof typeof LOOKS;
 export type StampName = (typeof STAMPS)[number];
-export type Goal = (typeof GOALS)[number];
 
 type Trade = {
   label: string;
+  /** Stands for the trade itself, where an owner picks theirs. */
+  sign: StampName;
   /** What a new card starts as. */
   theme: ThemeName;
   face: FaceName;
   stamp: StampName;
-  goal: Goal;
   /** Rewards to suggest. A new card starts with the first. */
   rewards: [string, string, string];
   /** For the icon pattern, and offered first as stamps. */
@@ -69,55 +80,55 @@ type Trade = {
 
 const trades = {
   hair: {
-    label: "Hair", theme: "raspberry", face: "chunky", stamp: "scissors", goal: 8, days: 56,
+    label: "Hair", sign: "dryer", theme: "raspberry", face: "chunky", stamp: "scissors", days: 56,
     rewards: ["Free blow dry", "Free treatment", "20% off a cut"], icons: ["scissors", "dryer", "spray", "sparkle"],
   },
   barber: {
-    label: "Barber", theme: "ink", face: "tall", stamp: "scissors", goal: 10, days: 28,
-    rewards: ["Free beard trim", "10th cut free", "Free hot towel shave"], icons: ["scissors", "bolt", "crown", "diamond"],
+    label: "Barber", sign: "scissors", theme: "ink", face: "tall", stamp: "scissors", days: 28,
+    rewards: ["Free beard trim", "Free cut", "Free hot towel shave"], icons: ["scissors", "bolt", "crown", "diamond"],
   },
   nails: {
-    label: "Nails", theme: "violet", face: "wide", stamp: "polish", goal: 8, days: 21,
+    label: "Nails", sign: "polish", theme: "violet", face: "wide", stamp: "polish", days: 21,
     rewards: ["Free gel set", "Free nail art", "Free soak-off"], icons: ["polish", "heart", "diamond", "brush"],
   },
   lashes: {
-    label: "Brows and lashes", theme: "lilac", face: "fine", stamp: "lash", goal: 6, days: 28,
+    label: "Brows and lashes", sign: "lash", theme: "lilac", face: "fine", stamp: "lash", days: 28,
     rewards: ["Free brow tint", "Free lash lift", "Half-price infills"], icons: ["lash", "eye", "sparkle", "star"],
   },
   spa: {
-    label: "Spa", theme: "teal", face: "fine", stamp: "lotus", goal: 6, days: 56,
+    label: "Spa", sign: "lotus", theme: "teal", face: "fine", stamp: "lotus", days: 56,
     rewards: ["Free back massage", "Free mini facial", "30 minutes free"], icons: ["lotus", "leaf", "drop", "sun"],
   },
   skin: {
-    label: "Skin clinic", theme: "mint", face: "plain", stamp: "drop", goal: 6, days: 42,
-    rewards: ["Free LED session", "6th peel half price", "Free skin check"], icons: ["drop", "sparkle", "leaf", "sun"],
+    label: "Skin clinic", sign: "drop", theme: "mint", face: "plain", stamp: "drop", days: 42,
+    rewards: ["Free LED session", "Half-price peel", "Free skin check"], icons: ["drop", "sparkle", "leaf", "sun"],
   },
   tattoo: {
-    label: "Tattoo", theme: "clay", face: "tall", stamp: "needle", goal: 6, days: 120,
+    label: "Tattoo", sign: "needle", theme: "clay", face: "tall", stamp: "needle", days: 120,
     rewards: ["£40 off a sitting", "Free touch-up", "Free small piece"], icons: ["needle", "star", "heart", "pen"],
   },
   dogs: {
-    label: "Dog grooming", theme: "sky", face: "chunky", stamp: "paw", goal: 8, days: 56,
-    rewards: ["Free nail clip", "8th groom free", "Free teeth clean"], icons: ["paw", "bone", "dog", "heart"],
+    label: "Dog grooming", sign: "paw", theme: "sky", face: "chunky", stamp: "paw", days: 56,
+    rewards: ["Free nail clip", "Free groom", "Free teeth clean"], icons: ["paw", "bone", "dog", "heart"],
   },
   fitness: {
-    label: "Fitness", theme: "cobalt", face: "tall", stamp: "barbell", goal: 10, days: 7,
+    label: "Fitness", sign: "barbell", theme: "cobalt", face: "tall", stamp: "barbell", days: 7,
     rewards: ["Free class", "Bring a friend free", "Free PT session"], icons: ["barbell", "bolt", "heart", "star"],
   },
   flowers: {
-    label: "Florist", theme: "blossom", face: "chunky", stamp: "tulip", goal: 6, days: 42,
+    label: "Florist", sign: "tulip", theme: "blossom", face: "chunky", stamp: "tulip", days: 42,
     rewards: ["Free bunch", "Free wrap and card", "20% off"], icons: ["tulip", "flower", "leaf", "heart"],
   },
   cafe: {
-    label: "Café", theme: "olive", face: "wide", stamp: "cup", goal: 10, days: 14,
+    label: "Café", sign: "cup", theme: "olive", face: "wide", stamp: "cup", days: 14,
     rewards: ["Free coffee", "Free pastry", "Free extra shot"], icons: ["cup", "bean", "cookie", "heart"],
   },
   cars: {
-    label: "Car wash", theme: "sunshine", face: "wide", stamp: "car", goal: 6, days: 28,
+    label: "Car wash", sign: "car", theme: "sunshine", face: "wide", stamp: "car", days: 28,
     rewards: ["Free full wash", "Free wax", "Free interior clean"], icons: ["car", "drop", "sparkle", "spray"],
   },
   other: {
-    label: "Something else", theme: "teal", face: "plain", stamp: "star", goal: 8, days: 28,
+    label: "Something else", sign: "sparkle", theme: "teal", face: "plain", stamp: "star", days: 28,
     rewards: ["A free treat", "20% off", "Something on us"], icons: ["star", "heart", "sparkle", "sun"],
   },
 } satisfies Record<string, Trade>;

@@ -2,12 +2,24 @@ import { randomBytes } from "node:crypto";
 import type { CardDesign } from "./card-design";
 import { db, withBusiness } from "./db";
 import { ownGap, quietFrom } from "./quiet";
+import { isKey } from "./text";
+import { appUrl } from "./urls";
 import { changed } from "./wallet/card";
 
 const newKey = () => randomBytes(16).toString("base64url");
 
-/** Marks our codes, so the scanner can tell a stamp card from any other QR code. */
-export const CODE_PREFIX = "KS1:";
+/** What a card's QR code says: a link, so a phone's own camera can open it as well as our scanner. */
+export const cardLink = (code: string) => appUrl(`/s/${code}`);
+
+/**
+ * The card's code from whatever the scanner read, or null if it isn't one of
+ * our cards. Any host will do, as the address may change and the code is what
+ * counts. Cards used to say "KS1:" and the code, and people keep screenshots.
+ */
+export function codeFrom(text: string): string | null {
+  const code = /^(?:KS1:|https?:\/\/[^/]+\/s\/)([\w-]+)$/.exec(text)?.[1];
+  return isKey(code) ? code : null;
+}
 
 export type JoinResult = { pageKey: string; isNew: boolean };
 
@@ -109,13 +121,16 @@ export function listCustomers(businessId: string, usualGapDays: number): Promise
   });
 }
 
+/** Overdue, by their own usual gap or the shop's. */
+export const isQuiet = (c: Pick<Customer, "quietFrom">, now = new Date()) => !!c.quietFrom && c.quietFrom <= now;
+
 export type Entry = { id: string; kind: "stamp" | "reward" | "undo"; amount: number; reward: string | null; note: string | null; scanner: string | null; undone: boolean; undoes: string | null; at: Date };
 
-export type CustomerDetail = { id: string; name: string; email: string; joined: Date; count: number; offers: boolean; usualGap: number | null; history: Entry[] };
+export type CustomerDetail = { id: string; name: string; email: string; joined: Date; count: number; offers: boolean; usualGap: number | null; quietFrom: Date | null; history: Entry[] };
 
-export function getCustomer(businessId: string, customerId: string): Promise<CustomerDetail | null> {
+export function getCustomer(businessId: string, customerId: string, usualGapDays: number): Promise<CustomerDetail | null> {
   return withBusiness(businessId, async (client) => {
-    const { rows } = await client.query<Omit<CustomerDetail, "count" | "usualGap" | "history">>(
+    const { rows } = await client.query<Omit<CustomerDetail, "count" | "usualGap" | "quietFrom" | "history">>(
       `select id, name, email, created_at as joined, exists (select from consents where customer_id = customers.id and withdrawn_at is null) as offers
        from customers where business_id = $1 and id = $2`,
       [businessId, customerId],
@@ -129,7 +144,8 @@ export function getCustomer(businessId: string, customerId: string): Promise<Cus
     );
     const visits = new Map<string, Date>();
     for (const e of history) if (e.kind !== "undo" && !e.undone) visits.set(ukDay(e.at), e.at);
-    return { ...rows[0], count: history.reduce((n, e) => n + e.amount, 0), usualGap: ownGap([...visits.values()].reverse()), history };
+    const days = [...visits.values()].reverse();
+    return { ...rows[0], count: history.reduce((n, e) => n + e.amount, 0), usualGap: ownGap(days), quietFrom: quietFrom(days, usualGapDays), history };
   });
 }
 

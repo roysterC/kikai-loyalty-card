@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, expect, test } from "vitest";
 import { getCustomer, listCustomers, removeCustomer, setOffers } from "@/lib/customers";
 import { db, withBusiness } from "@/lib/db";
+import { addMessage, cancelMessage, listMessages, ukToday } from "@/lib/messages";
 import { getProgramme } from "@/lib/programmes";
 import { listScanners, switchOff } from "@/lib/scanners";
-import { addStamp, giveReward, scan, undo } from "@/lib/stamps";
+import { addStamp, giveReward, look, scan, undo } from "@/lib/stamps";
 import { customer, ledger, shop } from "./helpers";
 
 let ours: Awaited<ReturnType<typeof shop>>, theirs: typeof ours, theirCustomer: Awaited<ReturnType<typeof customer>>;
@@ -13,11 +14,12 @@ beforeAll(async () => {
   await customer(ours.businessId);
   theirCustomer = await customer(theirs.businessId);
   await db().query("insert into apple_devices (device_id, customer_id, business_id, push_token) values ('phone', $1, $2, 'ab')", [theirCustomer.id, theirs.businessId]);
-  await scan(theirs.businessId, theirCustomer.code, randomUUID(), theirs.scannerId);
+  await scan(theirs.businessId, theirCustomer.code, randomUUID(), { scannerId: theirs.scannerId });
   await setOffers(theirs.businessId, theirCustomer.id, "Yes");
+  await addMessage(theirs.businessId, { id: randomUUID(), body: "Hello", audience: "everyone", customerId: null, sendOn: ukToday() }, 42);
 });
 
-const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger", "apple_devices", "wallet_updates"];
+const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger", "apple_devices", "wallet_updates", "messages", "deliveries"];
 
 test("every table that belongs to a business is locked to it", async () => {
   const { rows } = await db().query<{ table_name: string; rls: boolean }>(
@@ -68,14 +70,20 @@ test("the app's own functions treat another shop's customer as unknown", async (
   const before = await ledger(theirCustomer.id);
   const owner = { owner: true, note: null } as const;
   const { rows } = await db().query("select id from ledger where customer_id = $1", [theirCustomer.id]);
-  expect(await scan(ours.businessId, theirCustomer.code, randomUUID(), ours.scannerId)).toEqual({ result: "unknown" });
+  expect(await look(ours.businessId, theirCustomer.code)).toBeNull();
+  expect(await scan(ours.businessId, theirCustomer.code, randomUUID(), { scannerId: ours.scannerId })).toEqual({ result: "unknown" });
   expect(await addStamp(ours.businessId, theirCustomer.id, randomUUID(), null)).toEqual({ result: "unknown" });
   expect(await giveReward(ours.businessId, theirCustomer.id, randomUUID(), owner)).toEqual({ result: "unknown" });
   expect(await undo(ours.businessId, theirCustomer.id, rows[0].id, owner)).toEqual({ result: "unknown" });
-  expect(await getCustomer(ours.businessId, theirCustomer.id)).toBeNull();
+  expect(await getCustomer(ours.businessId, theirCustomer.id, 42)).toBeNull();
   await removeCustomer(ours.businessId, theirCustomer.id);
   await setOffers(ours.businessId, theirCustomer.id, null);
   await switchOff(ours.businessId, theirs.scannerId);
+  const later = { id: randomUUID(), body: "Later", audience: "everyone", customerId: null, sendOn: "2999-01-01" } as const;
+  await addMessage(theirs.businessId, later, 42);
+  await cancelMessage(ours.businessId, later.id);
+  expect((await listMessages(theirs.businessId)).waiting).toHaveLength(1);
+  await expect(addMessage(ours.businessId, { ...later, id: randomUUID(), audience: "one", customerId: theirCustomer.id }, 42)).rejects.toThrow("foreign key");
   expect(await ledger(theirCustomer.id)).toEqual(before);
   expect((await listCustomers(theirs.businessId, 28))[0].offers).toBe(true);
   expect(await listScanners(theirs.businessId)).toHaveLength(1);

@@ -2,7 +2,7 @@ import { createHash, createPrivateKey, X509Certificate } from "node:crypto";
 import { connect } from "node:http2";
 import { zipSync } from "fflate";
 import forge from "node-forge";
-import { themeOf } from "../card-design";
+import { inkOf, themeOf } from "../card-design";
 import { appUrl } from "../urls";
 import { APPLE_G4 } from "./apple-g4";
 import { alerts, filled, news, towards, type WalletCard } from "./card";
@@ -53,10 +53,12 @@ export function passJson(card: WalletCard, { passType, team, issuer, contact }: 
     description: `${design.name} stamp card`,
     logoText: design.name,
     backgroundColor: rgb(theme.body),
-    foregroundColor: rgb(theme.ink),
-    labelColor: rgb(theme.ink),
+    foregroundColor: rgb(inkOf(design)),
+    labelColor: rgb(inkOf(design)),
     sharingProhibited: true,
     barcodes: [{ format: "PKBarcodeFormatQR", message: card.code, messageEncoding: "iso-8859-1" }],
+    // Shown on the lock screen nearby, without a sound. The phone works out where it is and never tells us.
+    ...(card.place && { locations: [{ latitude: card.place.lat, longitude: card.place.lng, relevantText: card.place.text }] }),
     storeCard: {
       headerFields: [{ key: "stamps", label: "Stamps", value: `${filled(card)}/${design.goal}` }],
       secondaryFields: [

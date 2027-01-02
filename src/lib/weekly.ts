@@ -28,7 +28,7 @@ export function weeklyEmail(business: string, quiet: Customer[]) {
       `${people} gone longer than usual without a stamp:`,
       [...quiet.slice(0, NAMED).map((c) => `${c.name}: not stamped since ${day(c.lastStamp!)}`), ...(quiet.length > NAMED ? [`and ${quiet.length - NAMED} more`] : [])].join("\n"),
       "A visit nobody scanned looks the same as staying away, so they may have been in.",
-      { button: "See who’s gone quiet", href: appUrl("/?show=quiet") },
+      { button: "See who’s gone quiet", href: appUrl("/customers?show=quiet") },
       `Don’t want this email? Turn it off here: ${appUrl("/settings")}`,
     ],
   };

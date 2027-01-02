@@ -5,10 +5,12 @@ import { CaretDownIcon } from "@phosphor-icons/react/ssr";
 
 const shape = "inline-flex items-center justify-center gap-2 rounded-control font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-default disabled:opacity-50";
 export const button = {
-  primary: `${shape} min-h-12 px-5 bg-ink text-white hover:bg-ink-hover`,
-  secondary: `${shape} min-h-12 px-5 bg-surface text-ink inset-ring inset-ring-field/60 hover:bg-sunken`,
+  primary: `${shape} min-h-13 px-5 text-[17px] bg-ink text-white hover:bg-ink-hover`,
+  secondary: `${shape} min-h-13 px-5 text-[17px] bg-surface text-ink inset-ring inset-ring-field/60 hover:bg-sunken`,
+  /** For a row that has other things in it. */
+  small: `${shape} min-h-11 px-4 text-[15px] bg-surface text-ink inset-ring inset-ring-field/60 hover:bg-sunken`,
   quiet: `${shape} min-h-11 px-3.5 text-ink hover:bg-sunken`,
-  danger: `${shape} min-h-12 px-5 bg-alert text-white hover:bg-[#8f1d16]`,
+  danger: `${shape} min-h-13 px-5 text-[17px] bg-alert text-white hover:bg-[#8f1d16]`,
 };
 
 export const input = "min-h-12 w-full rounded-control border border-field bg-surface px-3.5 text-base text-ink placeholder:text-muted";
@@ -75,13 +77,28 @@ export function Alone({ children, className = "" }: { children: ReactNode; class
 
 /** A choice that stays pressed. */
 export function Choice({ on, className = "", ...props }: { on: boolean } & ComponentProps<"button">) {
+  return <button type="button" aria-pressed={on} className={`${shape} min-h-11 px-3.5 inset-ring ${chosen(on)} ${className}`} {...props} />;
+}
+const chosen = (on: boolean) => (on ? "bg-ink text-white inset-ring-ink" : "bg-surface text-ink inset-ring-field/60 hover:bg-sunken");
+
+/** A choice with a picture above its name, in a grid of equal boxes. */
+export function Tile({ on, picture, children, className = "", ...props }: { on: boolean; picture: ReactNode } & ComponentProps<"button">) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      className={`${shape} min-h-11 px-3.5 inset-ring ${on ? "bg-ink text-white inset-ring-ink" : "bg-surface text-ink inset-ring-field/60 hover:bg-sunken"} ${className}`}
-      {...props}
-    />
+    <button type="button" aria-pressed={on} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-control px-0.5 py-1.5 text-[13px] leading-[1.15] font-medium transition-colors inset-ring ${chosen(on)} ${className}`} {...props}>
+      {picture}
+      <span className="grid min-h-[2.3em] place-items-center text-balance">{children}</span>
+    </button>
+  );
+}
+
+/** On or off, and it happens straight away. Give it a name with aria-label or aria-labelledby. */
+export function Switch({ on, ...props }: { on: boolean } & ComponentProps<"button">) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="group/switch flex h-11 w-13.5 flex-none items-center disabled:opacity-60" {...props}>
+      <span className={`flex h-8 w-full rounded-full p-[3px] transition-colors ${on ? "justify-end bg-ink" : "bg-field"}`}>
+        <span className="size-6.5 rounded-full bg-surface" />
+      </span>
+    </button>
   );
 }
 
@@ -95,7 +112,7 @@ export function Segments<T extends string>({ label, value, onChange, options }: 
           type="button"
           aria-pressed={key === value}
           onClick={() => onChange(key)}
-          className={`min-h-10 flex-1 rounded-[9px] px-3 text-[15px] leading-tight font-medium transition-colors ${key === value ? "bg-surface text-ink shadow-[0_1px_3px_rgb(25_26_23/0.16)]" : "text-muted hover:text-ink"}`}
+          className={`min-h-11 flex-1 rounded-[10px] px-1 ${options.length > 4 ? "text-sm" : "text-[15px]"} leading-tight font-medium transition-colors ${key === value ? "bg-surface text-ink shadow-[0_1px_3px_rgb(25_26_23/0.16)]" : "text-muted hover:text-ink"}`}
         >
           {label}
         </button>

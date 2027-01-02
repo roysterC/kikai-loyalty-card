@@ -2,7 +2,8 @@
 
 Digital stamp cards for salons, cafés and other small businesses. Customers get
 a card by scanning a sign, hold it up at the till, and the stamp lands by
-itself. The owner sees who hasn't been in for a while.
+itself. The owner sees who hasn't been stamped for a while, and can write to
+customers who've said yes to offers.
 
 **This repository is public.** Never commit secrets, customer details or
 business plans to it.
@@ -38,12 +39,17 @@ end in `_test`.
 
 | Path | What |
 | --- | --- |
-| `src/app/(owner)` | The owner's pages: customers, card, scanner, settings |
+| `src/app/(owner)` | The owner's pages: home, messages, reports, card, customers, settings |
+| `src/app/_tour` | The product page's example shop, shown in the app's own screens |
+| `src/app/setup` | A new owner's first card, step by step |
 | `src/app/scan` | The hands-free scanner |
+| `src/app/s/[code]` | Where a card's own code leads: stamp it from a phone's camera |
 | `src/app/j/[code]` | Where the counter sign leads: get a card |
 | `src/app/c/[key]` | A customer's own card |
 | `src/lib/stamps.ts` | Every rule about stamps and rewards |
 | `src/lib/quiet.ts` | When a regular counts as gone quiet |
+| `src/lib/reports.ts` | What a shop has done lately, counted from the ledger |
+| `src/lib/messages.ts` | Offers by email: who gets them, when, and sending them |
 | `src/lib/wallet` | Cards in Apple Wallet and Google Wallet, and keeping them up to date |
 | `src/app/api/apple` | The addresses iPhones call. Apple sets their shape |
 | `db/migrations` | The database, in order |
@@ -55,12 +61,18 @@ end in `_test`.
    so choose it before printing any signs.
 2. Run `npm run migrate -- --remote` against it.
 3. Deploy. `vercel.json` sets the London region, the Monday email and the
-   nightly retry of wallet updates.
+   morning job, which sends the day's messages and retries wallet updates.
 
 When a change adds a file to `db/migrations`, run it before deploying.
 
 The database user must be allowed to create roles, as the migration makes
 `stamps_tenant`. Use the direct connection to migrate and the pooled one to run.
+
+## Email
+
+Everything goes through [Resend](https://resend.com). Its free plan stops at a
+daily limit, which one message to a busy shop's customers can pass, so check the
+plan before shops start using Messages.
 
 ## Turn on the wallets
 

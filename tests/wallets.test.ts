@@ -13,7 +13,7 @@ import * as registration from "@/app/api/apple/v1/devices/[device]/registrations
 import * as passes from "@/app/api/apple/v1/passes/[type]/[serial]/route";
 import * as art from "@/app/api/art/[code]/[file]/route";
 import { startingDesign } from "@/lib/card-design";
-import { removeCustomer } from "@/lib/customers";
+import { cardLink, removeCustomer } from "@/lib/customers";
 import { db } from "@/lib/db";
 import { saveDesign } from "@/lib/programmes";
 import { giveReward, scan, undo } from "@/lib/stamps";
@@ -65,7 +65,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const stamp = () => scan(s.businessId, c.code, randomUUID(), s.scannerId);
+const stamp = () => scan(s.businessId, c.code, randomUUID(), { scannerId: s.scannerId });
 const card = async () => (await walletCard({ customerId: c.id }))!;
 const waiting = async () => (await db().query("select customer_id, tries, due_at > now() as later from wallet_updates where customer_id = $1", [c.id])).rows;
 const auth = async (token?: string) => ({ headers: { authorization: `ApplePass ${token ?? (await card()).token}` } });
@@ -121,7 +121,7 @@ test("an Apple card is complete, and its signature holds up", async () => {
 
   const pass = JSON.parse(Buffer.from(files["pass.json"]).toString());
   expect(pass).toMatchObject({ serialNumber: c.id, organizationName: "Kikai Stamps", logoText: "Posy Lane", webServiceURL: "https://stamps.test/api/apple/", backgroundColor: "rgb(251, 219, 225)" });
-  expect(pass.barcodes[0].message).toBe(`KS1:${c.code}`);
+  expect(pass.barcodes[0].message).toBe(cardLink(c.code));
   expect(pass.storeCard.headerFields[0].value).toBe("1/6");
   expect(pass.storeCard.secondaryFields[0]).toMatchObject({ label: "5 more visits for", value: "Free bunch" });
   expect(JSON.stringify(pass)).not.toContain(c.email);
@@ -216,7 +216,7 @@ test("a Google card is made, follows the stamps, and is retired when the custome
   expect(createVerify("RSA-SHA256").update(`${head}.${claims}`).verify(googleKey.publicKey, signature, "base64url")).toBe(true);
   expect(JSON.parse(Buffer.from(claims, "base64url").toString()).payload.loyaltyObjects).toEqual([{ id: `338800.card-${c.id}`, classId: `338800.shop-${s.businessId}` }]);
   expect(link.length).toBeLessThan(1800);
-  expect(saved()).toMatchObject({ state: "ACTIVE", accountName: "Ravi", loyaltyPoints: { balance: { string: "1/6" } }, barcode: { value: `KS1:${c.code}`, alternateText: "Show this at the till" } });
+  expect(saved()).toMatchObject({ state: "ACTIVE", accountName: "Ravi", loyaltyPoints: { balance: { string: "1/6" } }, barcode: { value: cardLink(c.code), alternateText: "Show this at the till" } });
   // Every field the shop's template points at is really on the card, or Google shows a gap.
   const shown = JSON.stringify(store.get(`loyaltyClass/338800.shop-${s.businessId}`)).match(/object\.\w+(\.uris)?\['\w+'\]/g)!;
   expect(shown).toHaveLength(4);
@@ -259,13 +259,13 @@ test("a new design reaches every card in a wallet, quietly, with new picture add
   asked.length = 0;
   vi.mocked(nudge).mockClear();
   await longAgo(c.id);
-  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy & Co"), reward: "Free bouquet" }, false);
+  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy & Co"), goal, reward: "Free bouquet" }, false);
   await sendUpdates();
   expect(saved().heroImage.sourceUri.uri).not.toBe(picture);
   expect((store.get(`loyaltyClass/338800.shop-${s.businessId}`) as { programName: string }).programName).toBe("Posy & Co");
   expect(asked.every((a) => !a.body.notifyPreference)).toBe(true);
   expect(nudge).toHaveBeenCalled();
-  await saveDesign(s.businessId, startingDesign("flowers", "Posy Lane"), false);
+  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy Lane"), goal }, false);
 });
 
 test("pictures for Google are public, but only for real counts and today's design", async () => {

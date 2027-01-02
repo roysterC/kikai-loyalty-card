@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { midSentence, type CardDesign } from "../card-design";
-import { CODE_PREFIX } from "../customers";
+import { cardLink } from "../customers";
 import { db } from "../db";
 
 /** Everything a wallet shows, for either wallet. */
@@ -16,6 +16,8 @@ export type WalletCard = {
   /** What the QR code holds. */
   code: string;
   design: CardDesign;
+  /** Where the shop is, and what an iPhone says when it's near. */
+  place: { lat: number; lng: number; text: string } | null;
   count: number;
   last: { kind: "stamp" | "reward" | "undo"; recent: boolean } | null;
   changedAt: Date;
@@ -30,13 +32,13 @@ export async function walletCard(by: { customerId: string } | { pageKey: string 
   const [column, value] = "customerId" in by ? ["id", by.customerId] : ["page_key", by.pageKey];
   const { rows } = await db().query<WalletCard>(
     `select c.id as "customerId", c.business_id as "businessId", p.join_code as "joinCode", c.page_key as "pageKey", c.wallet_token as token, c.name,
-            '${CODE_PREFIX}' || c.card_code as code, p.design, c.google_made_at is not null as "googleMade", p.google_design as "googleDesign", ${CHANGED} as "changedAt",
+            c.card_code as code, p.design, case when p.place_lat is not null then json_build_object('lat', p.place_lat, 'lng', p.place_lng, 'text', p.place_text) end as place, c.google_made_at is not null as "googleMade", p.google_design as "googleDesign", ${CHANGED} as "changedAt",
             (select coalesce(sum(amount), 0)::int from ledger where customer_id = c.id) as count,
             (select json_build_object('kind', kind, 'recent', created_at > greatest(p.design_changed_at, now() - interval '1 hour')) from ledger where customer_id = c.id order by id desc limit 1) as last
      from customers c join programmes p on p.business_id = c.business_id where c.${column} = $1`,
     [value],
   );
-  return rows[0] ?? null;
+  return rows.length ? { ...rows[0], code: cardLink(rows[0].code) } : null;
 }
 
 /**
@@ -55,7 +57,10 @@ export async function changedOnDevice(deviceId: string, since: number | null): P
 }
 
 /** Changes when the design does. Raise the number after changing how a design is drawn, or what loyaltyClass sends, so Google gets it again. */
-export const versionOf = (design: CardDesign) => `2-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
+export const versionOf = (design: CardDesign) => `3-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
+
+/** What Google was last given for the shop: its design, and where it is. */
+export const shopVersion = ({ design, place }: Pick<WalletCard, "design" | "place">) => versionOf(design) + (place ? `@${place.lat},${place.lng}` : "");
 
 /** Stamps on the card in hand. Any over the goal wait for the next one. */
 export const filled = (card: Pick<WalletCard, "count" | "design">) => Math.min(card.count, card.design.goal);
