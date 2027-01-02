@@ -3,7 +3,7 @@ import { themeOf } from "../card-design";
 import { withBusiness } from "../db";
 import { appUrl } from "../urls";
 import { ISSUER } from "./apple";
-import { alerts, filled, news, towards, versionOf, walletCard, type WalletCard } from "./card";
+import { alerts, filled, news, shopVersion, towards, versionOf, walletCard, type WalletCard } from "./card";
 
 type Google = { issuerId: string; email: string; key: string };
 
@@ -82,6 +82,8 @@ export const loyaltyClass = (card: WalletCard) => ({
   accountNameLabel: "Customer",
   hexBackgroundColor: themeOf(card.design.colour).body,
   countryCode: "GB",
+  // Google says something of its own when they're close. An empty list takes the old place off.
+  merchantLocations: card.place ? [{ latitude: card.place.lat, longitude: card.place.lng }] : [],
   reviewStatus: "UNDER_REVIEW",
   multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
   classTemplateInfo: {
@@ -114,7 +116,7 @@ export const loyaltyObject = (card: WalletCard, classId: string) => ({
 
 /** Brings a card at Google up to date. */
 export async function updateGoogle(card: WalletCard, config: Google) {
-  const version = versionOf(card.design);
+  const version = shopVersion(card);
   const shop = classId(config, card.businessId);
   if (card.googleDesign !== version) {
     await put(config, "loyaltyClass", shop, loyaltyClass(card));

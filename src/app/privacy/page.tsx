@@ -21,17 +21,19 @@ export default function Privacy() {
           <li>When your card was stamped and when you got a reward.</li>
           <li>For one day, a scrambled record of the network you signed up from, to stop misuse.</li>
           <li>Whether you said yes to offers by email, and when.</li>
+          <li>Which offers we emailed you for the shop.</li>
         </ul>
         <p>The shop can see all of this. They use it to run the card, to see who hasn’t been in for a while, and to put mistakes right.</p>
       </Part>
       <Part title="Emails">
-        <p>We email you your card when you get it. The shop can only email you offers if you tick the box, and you can untick it on your card at any time.</p>
+        <p>We email you your card when you get it. The shop can only email you offers if you tick the box. That includes a note when your card is nearly full, or when you haven’t been stamped for a while. You can untick it on your card at any time, or press the link in any of those emails.</p>
       </Part>
       {wallets && (
         <Part title="Your phone’s wallet">
           <p>If you add your card to {wallets}, that company holds what the card shows: your first name, your stamps and the card’s code. It never gets your email address from us.</p>
           {!!apple() && <p>With Apple, your iPhone also gives us a code that lets us tell it when your card changes. We delete it when you take the card out of your wallet.</p>}
           <p>You get an alert when your card is stamped or you get a reward, and never for adverts. You can turn alerts off in your wallet.</p>
+          <p>If the shop has told us where it is, your card may show on your phone when you’re close by. Your phone works that out by itself. Nobody is told where you are.</p>
         </Part>
       )}
       <Part title="Cookies">

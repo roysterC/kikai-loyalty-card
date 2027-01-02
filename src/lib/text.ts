@@ -2,6 +2,10 @@
 export const line = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max).replace(/\p{Surrogate}/gu, "") : "";
 
+/** Trimmed text that may run over several lines. */
+export const lines = (v: unknown, max: number) =>
+  typeof v === "string" ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max).replace(/\p{Surrogate}/gu, "") : "";
+
 /** A lower-cased email address, or null if it isn't one. */
 export function emailAddress(v: unknown): string | null {
   // One over the longest valid address, so a longer one is refused rather than cut to a different address.

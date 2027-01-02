@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, expect, test } from "vitest";
 import { getCustomer, listCustomers, removeCustomer, setOffers } from "@/lib/customers";
 import { db, withBusiness } from "@/lib/db";
+import { addMessage, cancelMessage, listMessages, ukToday } from "@/lib/messages";
 import { getProgramme } from "@/lib/programmes";
 import { listScanners, switchOff } from "@/lib/scanners";
 import { addStamp, giveReward, look, scan, undo } from "@/lib/stamps";
@@ -15,9 +16,10 @@ beforeAll(async () => {
   await db().query("insert into apple_devices (device_id, customer_id, business_id, push_token) values ('phone', $1, $2, 'ab')", [theirCustomer.id, theirs.businessId]);
   await scan(theirs.businessId, theirCustomer.code, randomUUID(), { scannerId: theirs.scannerId });
   await setOffers(theirs.businessId, theirCustomer.id, "Yes");
+  await addMessage(theirs.businessId, { id: randomUUID(), body: "Hello", audience: "everyone", customerId: null, sendOn: ukToday() }, 42);
 });
 
-const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger", "apple_devices", "wallet_updates"];
+const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger", "apple_devices", "wallet_updates", "messages", "deliveries"];
 
 test("every table that belongs to a business is locked to it", async () => {
   const { rows } = await db().query<{ table_name: string; rls: boolean }>(
@@ -77,6 +79,11 @@ test("the app's own functions treat another shop's customer as unknown", async (
   await removeCustomer(ours.businessId, theirCustomer.id);
   await setOffers(ours.businessId, theirCustomer.id, null);
   await switchOff(ours.businessId, theirs.scannerId);
+  const later = { id: randomUUID(), body: "Later", audience: "everyone", customerId: null, sendOn: "2999-01-01" } as const;
+  await addMessage(theirs.businessId, later, 42);
+  await cancelMessage(ours.businessId, later.id);
+  expect((await listMessages(theirs.businessId)).waiting).toHaveLength(1);
+  await expect(addMessage(ours.businessId, { ...later, id: randomUUID(), audience: "one", customerId: theirCustomer.id }, 42)).rejects.toThrow("foreign key");
   expect(await ledger(theirCustomer.id)).toEqual(before);
   expect((await listCustomers(theirs.businessId, 28))[0].offers).toBe(true);
   expect(await listScanners(theirs.businessId)).toHaveLength(1);

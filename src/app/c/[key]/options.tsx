@@ -12,7 +12,7 @@ export function Options({ pageKey, inWallet, offers, wording }: { pageKey: strin
   const [problem, setProblem] = useState(false);
 
   return (
-    <Panel className="flex flex-col gap-3 p-5">
+    <Panel id="offers" className="flex flex-col gap-3 p-5">
       <Check
         checked={on}
         onChange={(e) => {
