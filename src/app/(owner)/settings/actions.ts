@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { GAPS, isTrade, TRADES, type TradeName } from "@/content/stamp-cards";
-import { saveSettings, type Settings } from "@/lib/programmes";
+import { saveSettings, setWeeklyEmail, type Settings } from "@/lib/programmes";
 import { requireBusiness } from "@/lib/session";
 import { line } from "@/lib/text";
 
@@ -17,7 +17,6 @@ export async function updateSettings(before: SettingsState, form: FormData): Pro
     trade: isTrade(trade) ? trade : before.settings.trade,
     minGapMinutes: Number(form.get("gap")),
     usualGapDays: Number(form.get("usual")),
-    weeklyEmail: form.has("weekly"),
   };
   if (!settings.name) return { settings, problem: "Add your business name." };
   if (!Object.hasOwn(GAPS, settings.minGapMinutes)) return { settings: before.settings, problem: "Pick a shortest time from the list." };
@@ -27,4 +26,10 @@ export async function updateSettings(before: SettingsState, form: FormData): Pro
   await saveSettings(businessId, settings);
   refresh();
   return { settings, saved: true };
+}
+
+export async function changeWeekly(on: boolean) {
+  const { businessId } = await requireBusiness();
+  await setWeeklyEmail(businessId, on === true);
+  refresh();
 }

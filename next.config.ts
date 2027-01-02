@@ -13,6 +13,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      // The links in Monday emails sent before Customers had its own address.
+      { source: "/", has: [{ type: "query", key: "show", value: "(?<show>.*)" }], destination: "/customers", permanent: false },
+      { source: "/scanner", destination: "/settings", permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

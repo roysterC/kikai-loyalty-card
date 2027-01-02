@@ -259,13 +259,13 @@ test("a new design reaches every card in a wallet, quietly, with new picture add
   asked.length = 0;
   vi.mocked(nudge).mockClear();
   await longAgo(c.id);
-  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy & Co"), reward: "Free bouquet" }, false);
+  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy & Co"), goal, reward: "Free bouquet" }, false);
   await sendUpdates();
   expect(saved().heroImage.sourceUri.uri).not.toBe(picture);
   expect((store.get(`loyaltyClass/338800.shop-${s.businessId}`) as { programName: string }).programName).toBe("Posy & Co");
   expect(asked.every((a) => !a.body.notifyPreference)).toBe(true);
   expect(nudge).toHaveBeenCalled();
-  await saveDesign(s.businessId, startingDesign("flowers", "Posy Lane"), false);
+  await saveDesign(s.businessId, { ...startingDesign("flowers", "Posy Lane"), goal }, false);
 });
 
 test("pictures for Google are public, but only for real counts and today's design", async () => {

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CameraRotateIcon, CheckIcon, GiftIcon } from "@phosphor-icons/react";
+import Link from "next/link";
+import { CameraRotateIcon, CheckIcon, GiftIcon, XIcon } from "@phosphor-icons/react";
+import { button } from "@/components/ui";
 import type { ScanAnswer } from "@/app/api/scan/route";
 import { midSentence } from "@/lib/card-design";
 import { useCamera, type CameraState } from "./camera";
@@ -38,7 +40,7 @@ async function ask(body: object): Promise<ScanAnswer> {
   }
 }
 
-export function ScanScreen({ business }: { business: string }) {
+export function ScanScreen({ business, home }: { business: string; home: boolean }) {
   const [show, setShow] = useState<Show>({ kind: "ready" });
   const [working, setWorking] = useState(false);
   const busy = useRef(false);
@@ -126,7 +128,7 @@ export function ScanScreen({ business }: { business: string }) {
   if (show.kind === "off")
     return (
       <Dark>
-        <Words as="h1" title="This scanner has been switched off">The owner can set it up again from Scanner.</Words>
+        <Words as="h1" title="This scanner has been switched off">The owner can set it up again from Settings.</Words>
       </Dark>
     );
 
@@ -136,27 +138,27 @@ export function ScanScreen({ business }: { business: string }) {
       <video ref={video} muted playsInline aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-300 ${on ? "opacity-100" : "opacity-0"} ${camera.facing === "user" ? "-scale-x-100" : ""}`} />
       {on ? (
         <>
-          <div className="relative flex items-center justify-between gap-4 bg-night/80 px-5 pt-[calc(env(safe-area-inset-top)+12px)] pb-3">
-            <h1 className="truncate font-medium">{business}</h1>
-            <button
-              type="button"
-              onClick={() => camera.start(camera.facing === "user" ? "environment" : "user")}
-              className={`${dark.quiet} -mr-3 flex-none`}
-            >
-              <CameraRotateIcon aria-hidden="true" size={22} /> Turn camera
+          <div className="relative flex items-center justify-between gap-4 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3">
+            {home ? <Close /> : <span className="size-12" />}
+            <h1 className="truncate rounded-full bg-night/60 px-4 py-2 font-medium">{business}</h1>
+            <button type="button" aria-label="Turn the camera round" onClick={() => camera.start(camera.facing === "user" ? "environment" : "user")} className={dark.round}>
+              <CameraRotateIcon aria-hidden="true" size={22} />
             </button>
           </div>
-          <div className="relative grid min-h-0 flex-1 place-items-center p-6">
-            {show.kind === "ready" && <Corners />}
-          </div>
-          <div role="status" className="relative rounded-t-[28px] bg-night px-6 pt-7 pb-[calc(env(safe-area-inset-bottom)+28px)]">
-            <div className="mx-auto flex min-h-44 max-w-[480px] flex-col justify-center md:min-h-56 md:max-w-[760px] gap-5">
+          <div className="relative grid min-h-0 flex-1 place-items-center p-6">{show.kind === "ready" && <Corners />}</div>
+          <div role="status" className="relative rounded-t-[32px] bg-surface px-6 pt-7 pb-[calc(env(safe-area-inset-bottom)+24px)] text-ink">
+            <div className="mx-auto flex min-h-48 max-w-[480px] flex-col md:min-h-60 md:max-w-[760px]">
               <Answer show={show} working={working} press={press} next={() => setShow({ kind: "ready" })} />
             </div>
           </div>
         </>
       ) : (
         <div className="relative m-auto flex max-w-[420px] flex-col gap-6 px-6 md:max-w-[640px]">
+          {home && (
+            <div className="fixed top-[calc(env(safe-area-inset-top)+12px)] left-4">
+              <Close />
+            </div>
+          )}
           <NoCamera state={camera.state} business={business} />
           <button
             type="button"
@@ -178,8 +180,14 @@ export function ScanScreen({ business }: { business: string }) {
 const shape = "inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors duration-150 disabled:opacity-60 outline-on-night!";
 const dark = {
   primary: `${shape} min-h-14 px-6 text-lg bg-on-night text-night hover:bg-white`,
-  quiet: `${shape} min-h-11 px-3 text-on-night hover:bg-white/10`,
+  round: `${shape} size-12 flex-none rounded-full! bg-night/60 text-on-night hover:bg-night`,
 };
+
+const Close = () => (
+  <Link href="/home" aria-label="Close the scanner" className={dark.round}>
+    <XIcon aria-hidden="true" size={22} />
+  </Link>
+);
 
 const Dark = ({ children }: { children: ReactNode }) => <main className="grid min-h-dvh place-items-center bg-night px-6 text-on-night">{children}</main>;
 
@@ -188,13 +196,13 @@ function Words({ title, children, as: Tag = "p" }: { title: ReactNode; children?
   return (
     <div className="flex flex-col gap-1.5">
       <Tag className="text-[32px] leading-[1.12] font-semibold tracking-[-0.025em] text-balance wrap-anywhere md:text-[48px]">{title}</Tag>
-      {children && <p className="text-lg leading-snug text-on-night-soft md:text-2xl md:leading-snug">{children}</p>}
+      {children && <p className="text-lg leading-snug opacity-70 md:text-2xl md:leading-snug">{children}</p>}
     </div>
   );
 }
 
 function Answer({ show, working, press, next }: { show: Show; working: boolean; press: (body: object) => void; next: () => void }) {
-  if (show.kind === "ready") return <Words title="Hold your card up to the camera">It stamps by itself.</Words>;
+  if (show.kind === "ready") return <Words title="Hold the card up to the camera">It stamps by itself.</Words>;
   if (show.kind === "checking") return <Words title="Checking…" />;
   if (show.kind === "not_ours") return <Words title="That isn’t one of our stamp cards">It may be from another shop. Scan the counter sign to get one here.</Words>;
   if (show.kind === "changed") return <Words title="That card has changed">Hold it up again to see where it is now.</Words>;
@@ -205,70 +213,91 @@ function Answer({ show, working, press, next }: { show: Show; working: boolean; 
   const reward = midSentence(card.reward);
   const left = card.goal - card.count;
   const more = `${left} more ${left === 1 ? "visit" : "visits"} for ${reward}`;
+  const wide = `${button.primary} min-h-14!`;
+  const other = `${button.secondary} min-h-14!`;
   if (card.result === "full")
     return (
-      <div className="flex animate-arrive flex-col gap-5">
-        <Words title={`${card.name}’s card is full`}>Time for {reward}. Give it now?</Words>
-        <div className="flex gap-3">
-          {/* The id is made once per press of a card, so pressing twice gives one reward. */}
-          <RewardButton key={card.customerId} working={working} onGive={(scanId) => press({ do: "reward", customerId: card.customerId, scanId })} />
-          <button type="button" onClick={next} className={`${dark.quiet} min-h-14! px-5!`}>
-            Not now
-          </button>
-        </div>
-      </div>
+      <Done words={<Words title={`${card.name}’s card is full`}>Time for {reward}. Give it now?</Words>}>
+        <button type="button" onClick={next} className={other}>
+          Not now
+        </button>
+        {/* The id is made once per press of a card, so pressing twice gives one reward. */}
+        <RewardButton key={card.customerId} working={working} className={wide} onGive={(scanId) => press({ do: "reward", customerId: card.customerId, scanId })} />
+      </Done>
     );
-  const undo = card.ledgerId && (
-    <button type="button" disabled={working} onClick={() => press({ do: "undo", customerId: card.customerId, ledgerId: card.ledgerId })} className={`${dark.quiet} -mr-3 text-on-night-soft!`}>
-      Undo
+  const again = (
+    <button type="button" onClick={next} className={card.ledgerId ? wide : `${wide} col-span-2`}>
+      Next card
     </button>
+  );
+  const buttons = (
+    <>
+      {card.ledgerId && (
+        <button type="button" disabled={working} onClick={() => press({ do: "undo", customerId: card.customerId, ledgerId: card.ledgerId })} className={other}>
+          Undo
+        </button>
+      )}
+      {again}
+    </>
   );
   if (card.result === "rewarded")
     return (
-      <div className="flex animate-arrive items-start gap-4">
-        <Mark icon={<GiftIcon aria-hidden="true" size={30} weight="fill" />} />
-        <Words title={`Enjoy it, ${card.name}`}>{card.count ? `The next card starts with ${card.count} ${card.count === 1 ? "stamp" : "stamps"}.` : "Your next card starts with your next visit."}</Words>
-        <span className="ml-auto">{undo}</span>
-      </div>
+      <Done mark={<GiftIcon aria-hidden="true" size={28} weight="fill" />} words={<Words title={`Enjoy it, ${card.name}`}>{card.count ? `The next card starts with ${card.count} ${card.count === 1 ? "stamp" : "stamps"}.` : "Your next card starts with your next visit."}</Words>}>
+        {buttons}
+      </Done>
     );
-  if (card.result === "undone") return <Words title="Undone">{`${card.name} has ${Math.min(card.count, card.goal)} of ${card.goal} stamps.`}</Words>;
+  if (card.result === "undone") return <Done words={<Words title="Undone">{`${card.name} has ${Math.min(card.count, card.goal)} of ${card.goal} stamps.`}</Words>}>{buttons}</Done>;
   if (card.result === "too_soon")
     return (
-      <Words title={`Already done, ${card.name}`}>
-        This visit has been counted. {card.count} of {card.goal}.
-      </Words>
+      <Done
+        words={
+          <Words title={`Already done, ${card.name}`}>
+            This visit has been counted. {card.count} of {card.goal}.
+          </Words>
+        }
+      >
+        {buttons}
+      </Done>
     );
   return (
-    <div className="flex animate-arrive flex-col gap-5">
-      <div className="flex items-start gap-4">
-        <Mark icon={<CheckIcon aria-hidden="true" size={30} weight="bold" />} />
-        <Words title={`Stamped, ${card.name}`}>{left > 0 ? more : `That’s a full card. ${card.reward} next time`}</Words>
-      </div>
-      <div className="flex items-center gap-4">
-        <div aria-hidden="true" className="flex flex-1 gap-1.5">
+    <Done
+      mark={<CheckIcon aria-hidden="true" size={28} weight="bold" />}
+      words={<Words title={`Stamped, ${card.name}`}>{left > 0 ? `${more}.` : `That’s a full card. ${card.reward} next time.`}</Words>}
+      bar={
+        <div aria-hidden="true" className="flex gap-1.5">
           {Array.from({ length: card.goal }, (_, i) => (
-            <span key={i} className={`h-2.5 flex-1 rounded-full ${i < card.count ? "bg-[#5fd08f]" : "bg-white/20"}`} />
+            <span key={i} className={`h-2.5 flex-1 rounded-full ${i < card.count ? "bg-good" : "bg-line"}`} />
           ))}
         </div>
-        <span className="text-lg tabular-nums">
-          {Math.min(card.count, card.goal)} of {card.goal}
-        </span>
-        {undo}
-      </div>
-    </div>
+      }
+    >
+      {buttons}
+    </Done>
   );
 }
 
-function RewardButton({ working, onGive }: { working: boolean; onGive: (scanId: string) => void }) {
+/** What happened at the top, and what can be done about it at the bottom. */
+const Done = ({ mark, words, bar, children }: { mark?: ReactNode; words: ReactNode; bar?: ReactNode; children: ReactNode }) => (
+  <div className="flex flex-1 animate-arrive flex-col justify-between gap-5">
+    <div className="flex flex-col gap-[18px]">
+      <div className="flex items-start gap-3.5">
+        {mark && <span className="grid size-13 flex-none animate-stamp place-items-center rounded-full bg-good-tint text-good">{mark}</span>}
+        {words}
+      </div>
+      {bar}
+    </div>
+    <div className="grid grid-cols-2 gap-2.5">{children}</div>
+  </div>
+);
+
+function RewardButton({ working, className, onGive }: { working: boolean; className: string; onGive: (scanId: string) => void }) {
   const [scanId] = useState(() => crypto.randomUUID());
   return (
-    <button type="button" disabled={working} onClick={() => onGive(scanId)} className={`${dark.primary} flex-1`}>
+    <button type="button" disabled={working} onClick={() => onGive(scanId)} className={className}>
       {working ? "One moment…" : "Give reward"}
     </button>
   );
 }
-
-const Mark = ({ icon }: { icon: ReactNode }) => <span className="grid size-13 flex-none animate-stamp place-items-center rounded-full bg-[#5fd08f] text-night">{icon}</span>;
 
 /** Where to hold the card. The whole picture is read, not only this square. */
 const Corners = () => (

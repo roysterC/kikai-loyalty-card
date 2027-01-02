@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { getProgramme } from "./programmes";
 import { ownerOf, SESSION_DAYS } from "./sign-in";
 
 const secure = process.env.NODE_ENV === "production";
@@ -30,3 +31,6 @@ export async function requireBusiness() {
   if (!owner.businessId) redirect("/setup");
   return { email: owner.email, businessId: owner.businessId };
 }
+
+/** The signed-in owner's card and settings. Looked up once per page, as most of a screen wants them. */
+export const myProgramme = cache(async () => getProgramme((await requireBusiness()).businessId));

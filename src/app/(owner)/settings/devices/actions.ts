@@ -17,7 +17,7 @@ export async function scanHere() {
 export async function addAnother(form: FormData) {
   const { businessId } = await requireBusiness();
   const link = await linkForPhone(businessId, line(form.get("name"), 30) || "Scanner");
-  redirect(`/scanner?link=${link}`);
+  redirect(`/settings/devices?link=${link}`);
 }
 
 export async function turnOff(scannerId: string) {

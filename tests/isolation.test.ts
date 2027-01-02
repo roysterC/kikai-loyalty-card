@@ -73,7 +73,7 @@ test("the app's own functions treat another shop's customer as unknown", async (
   expect(await addStamp(ours.businessId, theirCustomer.id, randomUUID(), null)).toEqual({ result: "unknown" });
   expect(await giveReward(ours.businessId, theirCustomer.id, randomUUID(), owner)).toEqual({ result: "unknown" });
   expect(await undo(ours.businessId, theirCustomer.id, rows[0].id, owner)).toEqual({ result: "unknown" });
-  expect(await getCustomer(ours.businessId, theirCustomer.id)).toBeNull();
+  expect(await getCustomer(ours.businessId, theirCustomer.id, 42)).toBeNull();
   await removeCustomer(ours.businessId, theirCustomer.id);
   await setOffers(ours.businessId, theirCustomer.id, null);
   await switchOff(ours.businessId, theirs.scannerId);

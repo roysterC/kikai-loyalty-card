@@ -22,7 +22,7 @@ export default async function ScannerLink({ searchParams }: PageProps<"/scan/lin
       ) : (
         <div className="flex flex-col gap-3">
           <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.025em]">That code has stopped working</h1>
-          <p className="text-muted">Each one works once, for 15 minutes. Make a new one from Scanner in the owner’s account.</p>
+          <p className="text-muted">Each one works once, for 15 minutes. Make a new one from Settings in the owner’s account.</p>
         </div>
       )}
     </Alone>

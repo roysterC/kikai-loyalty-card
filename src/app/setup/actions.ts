@@ -1,17 +1,18 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isTrade } from "@/content/stamp-cards";
+import { parseDesign } from "@/lib/card-design";
 import { createBusiness } from "@/lib/programmes";
 import { currentOwner } from "@/lib/session";
 import { line } from "@/lib/text";
 
-export async function startBusiness(_: string, form: FormData): Promise<string> {
+/** Returns what's wrong, or nothing if it's made. */
+export async function startBusiness(shop: unknown, card: unknown, publish: boolean): Promise<string | undefined> {
   const owner = await currentOwner();
   if (!owner) redirect("/sign-in");
-  const name = line(form.get("name"), 60);
-  const trade = form.get("trade");
-  if (!name || !isTrade(trade)) return "Add your business name and pick what you do.";
-  await createBusiness(owner.id, name, trade);
-  redirect("/card");
+  const name = line(shop, 60);
+  const design = parseDesign(card);
+  if (!name || !design?.name) return "Add your business name.";
+  if (!design.reward) return "Add the reward they’re collecting for.";
+  await createBusiness(owner.id, name, design, publish === true);
 }

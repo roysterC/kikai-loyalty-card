@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Logo } from "@/components/logo";
-import { Alone } from "@/components/ui";
+import { cardFonts } from "@/components/card/fonts";
+import { StampIcons } from "@/components/card/stamp-icons";
 import { currentOwner } from "@/lib/session";
-import { SetupForm } from "./form";
+import { Steps } from "./steps";
 
-export const metadata: Metadata = { title: "Your business" };
+export const metadata: Metadata = { title: "Your card" };
 
 export default async function Setup() {
   const owner = await currentOwner();
   if (!owner) redirect("/sign-in");
-  if (owner.businessId) redirect("/");
+  if (owner.businessId) redirect("/home");
   return (
-    <Alone className="gap-10!">
-      <Logo />
-      <SetupForm />
-    </Alone>
+    <div className={`sm:py-8 ${cardFonts}`}>
+      <StampIcons />
+      <Steps />
+    </div>
   );
 }

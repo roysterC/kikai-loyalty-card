@@ -6,7 +6,7 @@ import { cardFonts } from "@/components/card/fonts";
 import { Badge, lettering, QrCode } from "@/components/card/stamp-card";
 import { StampIcons } from "@/components/card/stamp-icons";
 import { button } from "@/components/ui";
-import { midSentence, themeOf } from "@/lib/card-design";
+import { inkOf, midSentence, themeOf } from "@/lib/card-design";
 import { getProgramme } from "@/lib/programmes";
 import { requireBusiness } from "@/lib/session";
 import { appUrl } from "@/lib/urls";
@@ -34,9 +34,9 @@ export default async function Sign() {
         <Print />
       </header>
       <main className="@container shadow-card print:shadow-none">
-        <div className="flex aspect-[148/210] flex-col items-center justify-between px-[8cqw] py-[9cqw] text-center print:h-screen" style={{ background: theme.body, color: theme.ink }}>
+        <div className="flex aspect-[148/210] flex-col items-center justify-between px-[8cqw] py-[9cqw] text-center print:h-screen" style={{ background: theme.body, color: inkOf(design) }}>
           <div className="flex w-full flex-col items-center gap-[3cqw]">
-            <Badge design={design} theme={theme} className="size-[14cqw]" />
+            <Badge design={design} className="size-[14cqw]" />
             <span className="max-w-full text-[7.4cqw] leading-[1.05] wrap-anywhere" style={lettering(design)}>
               {design.name}
             </span>

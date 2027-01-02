@@ -44,7 +44,7 @@ test("a card opened with the owner's own camera follows the same rules", async (
   const by = { owner: true, note: "Phone camera" } as const;
   expect(await scan(s.businessId, c.code, randomUUID(), by)).toMatchObject({ result: "stamped", count: 1 });
   expect(await stamp()).toMatchObject({ result: "too_soon", count: 1 });
-  expect((await getCustomer(s.businessId, c.id))!.history[0]).toMatchObject({ scanner: null, note: "Phone camera" });
+  expect((await getCustomer(s.businessId, c.id, 42))!.history[0]).toMatchObject({ scanner: null, note: "Phone camera" });
 });
 
 test("the scanner reads a card's link and the codes cards used to have, and nothing else", () => {
@@ -88,7 +88,7 @@ test("lowering the goal keeps everyone's stamps, and what's over carries on", as
 test("a saved design comes back the same, and one we can't draw is refused", async () => {
   const { design } = await getProgramme(s.businessId);
   expect(parseDesign(design)).toEqual(design);
-  for (const bad of [null, "x", { ...design, goal: 7 }, { ...design, colour: "red;" }, { ...design, stamp: "nope" }]) expect(parseDesign(bad)).toBeNull();
+  for (const bad of [null, "x", { ...design, goal: 21 }, { ...design, colour: "red;" }, { ...design, stamp: "nope" }]) expect(parseDesign(bad)).toBeNull();
   expect(parseDesign({ ...design, logo: "https://example.com/x.jpg" })).not.toHaveProperty("logo");
 });
 
@@ -97,7 +97,7 @@ test("rewards read properly in a sentence", () => {
 });
 
 test("the owner's shortest gap is used", async () => {
-  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42, weeklyEmail: true });
+  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42 });
   await stamp();
   expect(await stamp()).toMatchObject({ result: "stamped", count: 2 });
 });
@@ -125,7 +125,7 @@ test("a scanner can only undo its own recent work; the owner can undo anything",
 test("a stamp spent on a reward can't be undone until the reward is", async () => {
   await fill();
   await giveReward(s.businessId, c.id, randomUUID(), owner);
-  const [reward, , , , , , firstStamp] = (await getCustomer(s.businessId, c.id))!.history;
+  const [reward, , , , , , firstStamp] = (await getCustomer(s.businessId, c.id, 42))!.history;
   expect(await undo(s.businessId, c.id, firstStamp.id, owner)).toEqual({ result: "not_now" });
   expect(await undo(s.businessId, c.id, reward.id, owner)).toMatchObject({ result: "undone", count: 6 });
   expect(await undo(s.businessId, c.id, firstStamp.id, owner)).toMatchObject({ result: "undone", count: 5 });
@@ -155,7 +155,7 @@ test("removing someone removes every trace of them", async () => {
 });
 
 test("visits are counted by day, without undone stamps", async () => {
-  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42, weeklyEmail: true });
+  await saveSettings(s.businessId, { name: "Posy Lane", trade: "flowers", minGapMinutes: 0, usualGapDays: 42 });
   await stamp();
   await stamp();
   await longAgo(c.id, "3 days");

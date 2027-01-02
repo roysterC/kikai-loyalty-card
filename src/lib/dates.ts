@@ -1,4 +1,4 @@
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 /** The day in the UK, as a time that can be compared. */
 export const midnight = (d: Date) => Date.parse(d.toLocaleDateString("en-CA", { timeZone: "Europe/London" }));
 
@@ -22,3 +22,14 @@ export function every(days: number): string {
   const weeks = Math.round(n / 7);
   return weeks === 1 ? "week" : `${weeks} weeks`;
 }
+
+/** "today", "yesterday", "18 Jul": for a list, where the day itself is quicker to read. */
+export function onDay(d: Date, now = new Date()): string {
+  const days = Math.round((midnight(now) - midnight(d)) / DAY);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  // The year only matters once the same date could mean two of them.
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(days > 300 && { year: "numeric" }), timeZone: "Europe/London" });
+}
+
+export const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });

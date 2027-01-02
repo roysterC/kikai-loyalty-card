@@ -55,7 +55,7 @@ export async function changedOnDevice(deviceId: string, since: number | null): P
 }
 
 /** Changes when the design does. Raise the number after changing how a design is drawn, or what loyaltyClass sends, so Google gets it again. */
-export const versionOf = (design: CardDesign) => `2-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
+export const versionOf = (design: CardDesign) => `3-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
 
 /** Stamps on the card in hand. Any over the goal wait for the next one. */
 export const filled = (card: Pick<WalletCard, "count" | "design">) => Math.min(card.count, card.design.goal);

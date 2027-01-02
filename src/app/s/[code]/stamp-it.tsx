@@ -11,7 +11,7 @@ import { rewardCard, stampCard, undoCard } from "./actions";
 const PROBLEMS = {
   unknown: "This card isn’t here any more. It may have been removed.",
   not_now: "That card has changed. Scan it again to see where it is now.",
-  switched_off: "This phone can’t stamp any more. Sign in, or set it up again from Scanner.",
+  switched_off: "This phone can’t stamp any more. Sign in, or set it up again from Settings.",
   offline: "That may not have gone through. Check your connection and try again. It won’t count twice.",
 };
 
