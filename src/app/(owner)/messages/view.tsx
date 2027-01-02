@@ -93,13 +93,14 @@ function Item({ design, message: { body, audience, to }, children }: { design: C
   );
 }
 
-function Went({ message: { startedAt, sent, waiting, failed }, now }: { message: Message; now: Date }) {
+function Went({ message: { startedAt, sent, waiting, failed, google }, now }: { message: Message; now: Date }) {
   if (waiting) return <span className="text-muted">Sending…</span>;
   const when = onDay(startedAt!, now);
   if (!sent) return <span className="text-muted">{failed ? `Didn’t send, ${when}` : `Nobody to send it to, ${when}`}</span>;
   return (
     <span className="flex items-center gap-1.5 text-good">
       <CheckIcon aria-hidden="true" size={16} /> {sent === 1 ? "1 person" : `${sent} people`}, {when}
+      {google > 0 && <span className="text-muted">({sent === 1 ? "and" : `${google} also`} in Google Wallet)</span>}
       {failed > 0 && <span className="text-muted">({failed} didn’t send)</span>}
     </span>
   );

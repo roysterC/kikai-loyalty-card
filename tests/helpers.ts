@@ -18,7 +18,7 @@ export async function shop(name = "Posy Lane", trade: TradeName = "flowers") {
 }
 
 export async function customer(businessId: string, name = "Ravi", email = `${randomUUID()}@example.com`) {
-  const { pageKey } = await join(businessId, name, email, null);
+  const { pageKey } = await join(businessId, name, email, {});
   const { rows } = await db().query<{ id: string; code: string }>("select id, card_code as code from customers where page_key = $1", [pageKey]);
   return { ...rows[0], pageKey, email };
 }

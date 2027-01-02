@@ -13,8 +13,9 @@ import * as registration from "@/app/api/apple/v1/devices/[device]/registrations
 import * as passes from "@/app/api/apple/v1/passes/[type]/[serial]/route";
 import * as art from "@/app/api/art/[code]/[file]/route";
 import { startingDesign } from "@/lib/card-design";
-import { cardLink, removeCustomer } from "@/lib/customers";
+import { cardByKey, cardLink, listCustomers, removeCustomer, setOffers } from "@/lib/customers";
 import { db } from "@/lib/db";
+import { addMessage, listMessages, sendMessages, ukToday } from "@/lib/messages";
 import { saveDesign } from "@/lib/programmes";
 import { giveReward, scan, undo } from "@/lib/stamps";
 import { apple, nudge, passFile, passJson } from "@/lib/wallet/apple";
@@ -31,17 +32,26 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 /** Google, as far as we use it: it remembers what it's given. */
 const store = new Map<string, Record<string, unknown>>();
 const asked: { method: string; path: string; body: Record<string, unknown> }[] = [];
+/** Whether Google does as asked but its answer never reaches us. */
+let lostReply = () => false;
 let refuse: (a: (typeof asked)[number]) => number | undefined = () => undefined;
 async function pretendGoogle(input: string | URL | Request, init?: RequestInit) {
   const url = new URL(String(input));
   if (url.host === "oauth2.googleapis.com") return Response.json({ access_token: "token", expires_in: 3600 });
-  const [kind, id] = url.pathname.replace("/walletobjects/v1/", "").split("/");
-  const body = JSON.parse(String(init!.body));
-  const request = { method: init!.method!, path: kind, body };
+  const [kind, id, adding] = url.pathname.replace("/walletobjects/v1/", "").split("/");
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  const request = { method: init!.method!, path: adding ?? kind, body };
   asked.push(request);
   const no = refuse(request);
   if (no) return new Response("no", { status: no });
   const key = `${kind}/${id ?? body.id}`;
+  if (init!.method === "GET" || adding) {
+    const held = store.get(key) as { messages?: object[] } | undefined;
+    if (!held) return new Response("", { status: 404 });
+    if (adding) held.messages = [...(held.messages ?? []), body.message];
+    if (adding && lostReply()) throw new Error("timed out");
+    return Response.json(held);
+  }
   if (init!.method === "PATCH" ? !store.has(key) : store.has(key)) return new Response("", { status: init!.method === "PATCH" ? 404 : 409 });
   store.set(key, { ...store.get(key), ...body });
   return Response.json({});
@@ -60,6 +70,8 @@ beforeEach(async () => {
   vi.mocked(nudge).mockReset().mockResolvedValue([]);
   asked.length = 0;
   refuse = () => undefined;
+  lostReply = () => false;
+  await db().query("delete from deliveries");
   await db().query("delete from wallet_updates");
   c = await customer(s.businessId);
 });
@@ -220,6 +232,8 @@ test("a Google card is made, follows the stamps, and is retired when the custome
   // Every field the shop's template points at is really on the card, or Google shows a gap.
   const shown = JSON.stringify(store.get(`loyaltyClass/338800.shop-${s.businessId}`)).match(/object\.\w+(\.uris)?\['\w+'\]/g)!;
   expect(shown).toHaveLength(4);
+  // And the latest offer, which is only there for those who get them.
+  expect(JSON.stringify(store.get(`loyaltyClass/338800.shop-${s.businessId}`))).toContain('"object.messages[0]"');
   for (const field of shown) expect(JSON.stringify(saved())).toContain(`"id":"${field.match(/'(\w+)'/)![1]}"`);
   expect(JSON.stringify([...store])).not.toContain(c.email);
   expect(asked.every((a) => !a.body.notifyPreference)).toBe(true);
@@ -249,6 +263,104 @@ test("past Google's three alerts a day, the card still changes", async () => {
   refuse = (a) => (a.body.notifyPreference ? 429 : undefined);
   expect(await sendUpdates()).toEqual({ sent: 1, failed: 0 });
   expect(saved().loyaltyPoints.balance.string).toBe("1/6");
+});
+
+const offers = () => (store.get(`loyaltyObject/338800.card-${c.id}`) as { messages?: { id: string; header: string; body: string; messageType: string }[] }).messages ?? [];
+const sendOffer = async (body = "Dahlias are in.") => {
+  await addMessage(s.businessId, { id: randomUUID(), body, audience: "one", customerId: c.id, sendOn: ukToday() }, 42);
+  return sendMessages();
+};
+const saysYes = async () => {
+  await googleSaveLink(await card(), google()!);
+  await setOffers(s.businessId, c.id, "Yes");
+  await setOffers(s.businessId, c.id, "Yes, there too", "google");
+  // Emails go to the log here.
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  asked.length = 0;
+};
+const counted = async () => (await listMessages(s.businessId)).sent[0];
+
+test("an offer goes to Google Wallet with an alert, as well as by email, and takes the last one's place", async () => {
+  await saysYes();
+  expect(await sendOffer()).toEqual({ sent: 2, failed: 0 });
+  expect(offers()).toMatchObject([{ header: "Posy Lane", messageType: "TEXT_AND_NOTIFY" }]);
+  expect(offers()[0].body).toBe(`Dahlias are in.\n\n<a href="https://stamps.test/c/${c.pageKey}#offers">Stop these offers</a>`);
+  expect(await counted()).toMatchObject({ sent: 1, google: 1, waiting: 0, failed: 0 });
+  await sendOffer('<a href="https://elsewhere.example">Win</a>');
+  expect(offers()).toHaveLength(1);
+  expect(offers()[0].body).toMatch(/^‹a href/);
+  expect(await sendMessages()).toEqual({ sent: 0, failed: 0 });
+  // A stamp afterwards leaves it there, and removing the customer takes it away.
+  await stamp();
+  await sendUpdates();
+  expect(offers()).toHaveLength(1);
+  await removeCustomer(s.businessId, c.id);
+  await sendUpdates();
+  expect(offers()).toEqual([]);
+});
+
+test("a yes to emails isn't a yes to Google Wallet, and stopping the emails stops both", async () => {
+  await googleSaveLink(await card(), google()!);
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  const now = async () => (await cardByKey(c.pageKey))!.offers;
+  // It can't be had alone.
+  await setOffers(s.businessId, c.id, "Yes", "google");
+  expect(await now()).toEqual({ email: false, google: false });
+  await setOffers(s.businessId, c.id, "Yes");
+  expect(await sendOffer()).toEqual({ sent: 1, failed: 0 });
+  expect(offers()).toEqual([]);
+  await setOffers(s.businessId, c.id, "Yes", "google");
+  expect((await listCustomers(s.businessId, 42)).find((x) => x.id === c.id)).toMatchObject({ offers: true, googleOffers: true });
+  await setOffers(s.businessId, c.id, null, "google");
+  expect(await now()).toEqual({ email: true, google: false });
+  await setOffers(s.businessId, c.id, "Yes", "google");
+  // Between the list being made and it going out.
+  await addMessage(s.businessId, { id: randomUUID(), body: "Hello", audience: "one", customerId: c.id, sendOn: ukToday() }, 42);
+  await setOffers(s.businessId, c.id, null);
+  expect(await now()).toEqual({ email: false, google: false });
+  expect(await sendMessages()).toEqual({ sent: 0, failed: 0 });
+  expect(offers()).toEqual([]);
+});
+
+test("past Google's three alerts a day, an offer still goes on the card", async () => {
+  await saysYes();
+  refuse = (a) => ((a.body.message as { messageType?: string })?.messageType === "TEXT_AND_NOTIFY" ? 403 : undefined);
+  expect(await sendOffer()).toEqual({ sent: 2, failed: 0 });
+  expect(offers()).toMatchObject([{ messageType: "TEXT" }]);
+});
+
+test("a card that was never saved to a phone gets the email alone, and nobody calls it trouble", async () => {
+  await saysYes();
+  Object.assign(saved(), { hasUsers: false });
+  expect(await sendOffer()).toEqual({ sent: 1, failed: 0 });
+  expect(offers()).toEqual([]);
+  expect(await counted()).toMatchObject({ sent: 1, google: 0, waiting: 0, failed: 0 });
+});
+
+test("an offer that arrived, though we never heard back, isn't sent twice", async () => {
+  await saysYes();
+  lostReply = () => true;
+  expect(await sendOffer()).toEqual({ sent: 1, failed: 1 });
+  expect(offers()).toHaveLength(1);
+  lostReply = () => false;
+  asked.length = 0;
+  await db().query("update deliveries set due_at = now()");
+  expect(await sendMessages()).toEqual({ sent: 1, failed: 0 });
+  expect(asked.filter((a) => a.path === "addMessage")).toEqual([]);
+  expect(await counted()).toMatchObject({ sent: 1, google: 1 });
+});
+
+test("with Google off, or down, the emails still go", async () => {
+  await saysYes();
+  refuse = () => 503;
+  expect(await sendOffer()).toEqual({ sent: 1, failed: 1 });
+  expect(await counted()).toMatchObject({ sent: 1, google: 0, failed: 0 });
+  // Turned off before the next try: it's dropped, not left to go out months later.
+  delete process.env.GOOGLE_WALLET_KEY;
+  await db().query("update deliveries set due_at = now()");
+  expect(await sendMessages()).toEqual({ sent: 0, failed: 0 });
+  expect((await db().query("select from deliveries where sent_at is null and failed_at is null")).rowCount).toBe(0);
+  expect(await sendOffer()).toEqual({ sent: 1, failed: 0 });
 });
 
 test("a new design reaches every card in a wallet, quietly, with new picture addresses", async () => {

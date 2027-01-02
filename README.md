@@ -49,7 +49,7 @@ end in `_test`.
 | `src/lib/stamps.ts` | Every rule about stamps and rewards |
 | `src/lib/quiet.ts` | When a regular counts as gone quiet |
 | `src/lib/reports.ts` | What a shop has done lately, counted from the ledger |
-| `src/lib/messages.ts` | Offers by email: who gets them, when, and sending them |
+| `src/lib/messages.ts` | Offers by email and in Google Wallet: who gets them, when, and sending them |
 | `src/lib/wallet` | Cards in Apple Wallet and Google Wallet, and keeping them up to date |
 | `src/app/api/apple` | The addresses iPhones call. Apple sets their shape |
 | `db/migrations` | The database, in order |

@@ -44,15 +44,18 @@ async function accessToken({ email, key }: Google): Promise<string> {
 
 type Kind = "loyaltyClass" | "loyaltyObject";
 
-async function call(config: Google, method: "POST" | "PATCH", kind: Kind, id: string, body: object) {
-  const res = await fetch(`https://walletobjects.googleapis.com/walletobjects/v1/${kind}${method === "PATCH" ? `/${id}` : ""}`, {
+async function ask(config: Google, method: "GET" | "POST" | "PATCH", path: string, body?: object) {
+  const res = await fetch(`https://walletobjects.googleapis.com/walletobjects/v1/${path}`, {
     method,
     headers: { Authorization: `Bearer ${await accessToken(config)}`, "Content-Type": "application/json" },
-    body: JSON.stringify(method === "POST" ? { id, ...body } : body),
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
-  return { ok: res.ok, status: res.status, reason: res.ok ? "" : (await res.text()).slice(0, 300) };
+  const text = await res.text();
+  return { ok: res.ok, status: res.status, text, reason: res.ok ? "" : text.slice(0, 300) };
 }
+
+const call = (config: Google, method: "POST" | "PATCH", kind: Kind, id: string, body: object) => (method === "POST" ? ask(config, method, kind, { id, ...body }) : ask(config, method, `${kind}/${id}`, body));
 
 /** Changes it, or makes it if it isn't there. */
 async function put(config: Google, kind: Kind, id: string, body: object) {
@@ -88,8 +91,8 @@ export const loyaltyClass = (card: WalletCard) => ({
   multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
   classTemplateInfo: {
     cardTemplateOverride: { cardRowTemplateInfos: [{ twoItems: { startItem: show("loyaltyPoints.balance"), endItem: show("accountName") } }, { oneItem: { item: show("textModulesData['reward']") } }] },
-    // Under the card. Left alone, Google repeats what the card already says.
-    detailsTemplateOverride: { detailsItemInfos: ["textModulesData['news']", "linksModuleData.uris['page']", "linksModuleData.uris['privacy']"].map((field) => ({ item: show(field) })) },
+    // Under the card: the shop's latest offer, if they get them, and the rest. Left alone, Google repeats what the card already says.
+    detailsTemplateOverride: { detailsItemInfos: ["messages[0]", "textModulesData['news']", "linksModuleData.uris['page']", "linksModuleData.uris['privacy']"].map((field) => ({ item: show(field) })) },
   },
 });
 
@@ -114,15 +117,20 @@ export const loyaltyObject = (card: WalletCard, classId: string) => ({
   },
 });
 
-/** Brings a card at Google up to date. */
-export async function updateGoogle(card: WalletCard, config: Google) {
+/** Brings what a shop's cards share up to date, and returns its name at Google. */
+async function updateShop(card: WalletCard, config: Google) {
   const version = shopVersion(card);
   const shop = classId(config, card.businessId);
   if (card.googleDesign !== version) {
     await put(config, "loyaltyClass", shop, loyaltyClass(card));
     await withBusiness(card.businessId, (client) => client.query("update programmes set google_design = $2 where business_id = $1", [card.businessId, version]));
   }
-  const body = loyaltyObject(card, shop);
+  return shop;
+}
+
+/** Brings a card at Google up to date. */
+export async function updateGoogle(card: WalletCard, config: Google) {
+  const body = loyaltyObject(card, await updateShop(card, config));
   const id = objectId(config, card.customerId);
   // At most three alerts a day are allowed. After that the card must still change, only quietly.
   if (alerts(card)) {
@@ -132,9 +140,45 @@ export async function updateGoogle(card: WalletCard, config: Google) {
   await put(config, "loyaltyObject", id, body);
 }
 
+/**
+ * Puts a shop's offer on a card, with an alert, in place of the one before.
+ * Google words the alert, and pressing it shows ours. "refused" is a card
+ * nobody holds, and "failed" is worth another try. `id` is the offer's own, so
+ * one that arrived although we never heard back isn't sent twice.
+ */
+export async function offerAtGoogle(card: WalletCard, offer: { id: string; text: string }, config: Google): Promise<"sent" | "refused" | "failed"> {
+  await updateShop(card, config);
+  const path = `loyaltyObject/${objectId(config, card.customerId)}`;
+  const failed = ({ status, reason }: { status: number; reason: string }) => {
+    console.error(`[WALLET] Google refused an offer (${status}): ${reason}`);
+    return "failed" as const;
+  };
+  const now = await ask(config, "GET", path);
+  if (now.status === 404) return "refused";
+  if (!now.ok) return failed(now);
+  const { hasUsers, messages = [] } = JSON.parse(now.text) as { hasUsers?: boolean; messages?: { id?: string }[] };
+  if (messages.some((m) => m.id === offer.id)) return "sent";
+  // Made, but never saved to a phone, or taken off it.
+  if (hasUsers === false) return "refused";
+  if (messages.length) {
+    const cleared = await ask(config, "PATCH", path, { messages: [] });
+    if (!cleared.ok) return failed(cleared);
+  }
+  const message = {
+    id: offer.id,
+    header: card.design.name,
+    // Google reads links in this, so nothing the shop typed may become one.
+    body: `${offer.text.replaceAll("<", "‹")}\n\n<a href="${appUrl(`/c/${card.pageKey}#offers`)}">Stop these offers</a>`,
+  };
+  let res = await ask(config, "POST", `${path}/addMessage`, { message: { ...message, messageType: "TEXT_AND_NOTIFY" } });
+  // Past three alerts a day, it still goes on the card, only quietly.
+  if (res.status >= 400 && res.status < 500) res = await ask(config, "POST", `${path}/addMessage`, { message: { ...message, messageType: "TEXT" } });
+  return res.ok ? "sent" : failed(res);
+}
+
 /** For someone who has been removed: Google's copy forgets their name and moves to expired cards. */
 export async function retireAtGoogle(customerId: string, config: Google) {
-  const res = await call(config, "PATCH", "loyaltyObject", objectId(config, customerId), { state: "EXPIRED", accountName: "", barcode: null, textModulesData: [], linksModuleData: { uris: [] } });
+  const res = await call(config, "PATCH", "loyaltyObject", objectId(config, customerId), { state: "EXPIRED", accountName: "", barcode: null, textModulesData: [], messages: [], linksModuleData: { uris: [] } });
   if (!res.ok && res.status !== 404) throw new Error(`Google refused to retire a card (${res.status}): ${res.reason}`);
 }
 

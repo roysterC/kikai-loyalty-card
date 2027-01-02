@@ -65,7 +65,7 @@ function screens() {
     <div className="flex flex-col gap-4 pt-(--page-top) pb-12">
       <Back href="/messages">Messages</Back>
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-[-0.025em]">Write a message</h1>
-      <Compose one={null} first={to} counts={{ all: 88, everyone: 61, quiet }} days={{ first: day(1), last: day(60) }} />
+      <Compose one={null} first={to} counts={{ all: 88, everyone: 61, quiet }} inGoogle={{ everyone: 0, quiet: 0 }} days={{ first: day(1), last: day(60) }} />
     </div>
   );
   return {
