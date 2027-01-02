@@ -15,7 +15,7 @@ export function CustomerView({ customer, design, now, cantUndo = false }: { cust
   const count = Math.min(customer.count, goal);
   const full = count === goal;
   return (
-    <div className="flex flex-col gap-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-44 md:pt-0 md:pb-16">
+    <div className="flex flex-col gap-4 pt-(--page-top) pb-(--tab-bottom)">
       <Back href="/customers">Customers</Back>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[32px] leading-[1.15] font-semibold tracking-[-0.025em] wrap-anywhere">{customer.name}</h1>

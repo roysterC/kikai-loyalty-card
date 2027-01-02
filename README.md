@@ -40,6 +40,7 @@ end in `_test`.
 | Path | What |
 | --- | --- |
 | `src/app/(owner)` | The owner's pages: home, messages, reports, card, customers, settings |
+| `src/app/_tour` | The product page's example shop, shown in the app's own screens |
 | `src/app/setup` | A new owner's first card, step by step |
 | `src/app/scan` | The hands-free scanner |
 | `src/app/s/[code]` | Where a card's own code leads: stamp it from a phone's camera |

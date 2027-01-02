@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { CheckIcon, ShareNetworkIcon } from "@phosphor-icons/react";
+import { Example } from "@/components/app-link";
 import { round } from "./round";
 
 /** The phone's own way to send a link, or a copy of it where there isn't one. */
 export function Share({ link, name }: { link: string; name: string }) {
   const [copied, setCopied] = useState(false);
+  const example = useContext(Example);
   async function share() {
+    if (example) return example();
     try {
       if (navigator.share) return await navigator.share({ title: `${name} stamp card`, url: link });
       await navigator.clipboard.writeText(link);

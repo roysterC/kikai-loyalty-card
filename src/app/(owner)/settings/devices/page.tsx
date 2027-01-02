@@ -21,7 +21,7 @@ export default async function AddDevice({ searchParams }: PageProps<"/settings/d
   if (link !== undefined && (!isToken(link) || !(await listScanners(businessId)).some((s) => s.waiting))) redirect("/settings");
 
   return (
-    <div className="flex max-w-[600px] flex-col gap-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-12 md:pt-0">
+    <div className="flex max-w-[600px] flex-col gap-4 pt-(--page-top) pb-12">
       <Back href="/settings">Settings</Back>
       {isToken(link) ? (
         <Panel className="flex flex-col items-center gap-5 p-6 text-center">

@@ -12,7 +12,7 @@ export type CardData = { design: CardDesign; published: boolean; link: string; h
 
 export function CardView({ design, published, link, have, used, full }: CardData) {
   return (
-    <div className="flex flex-col gap-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-44 md:pt-0 md:pb-16">
+    <div className="flex flex-col gap-5 pt-(--tab-top) pb-(--tab-bottom)">
       <TabTitle design={design}>Your card</TabTitle>
       <div className="flex flex-col items-center gap-5 @3xl:grid @3xl:grid-cols-[360px_minmax(0,1fr)] @3xl:items-start @3xl:gap-10">
         <StampCard design={design} filled={Math.min(4, design.goal - 1)} customer="Your customer" code={published ? link : undefined} className="w-full max-w-[290px] @3xl:max-w-none" />

@@ -58,7 +58,7 @@ export function CustomerList({ rows, goal, show: first }: { rows: Row[]; goal: n
           <ul className="divide-y divide-line px-[18px]">
             {found.slice(0, limit).map((r) => (
               <li key={r.id}>
-                <AppLink href={`/customers/${r.id}`} className="flex min-h-[68px] items-center gap-3 -outline-offset-2! hover:[&_.name]:underline">
+                <AppLink href={`/customers/${r.id}`} className="flex min-h-[68px] items-center gap-2.5 -outline-offset-2! hover:[&_.name]:underline">
                   <span aria-hidden="true" className="grid size-[42px] flex-none place-items-center rounded-full bg-sunken font-medium">
                     {[...r.name][0].toUpperCase()}
                   </span>

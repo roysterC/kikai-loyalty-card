@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useContext, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { Example } from "@/components/app-link";
 import { button, Field, input, Problem, Segments } from "@/components/ui";
 import { BODY_MAX } from "@/lib/message-text";
 import { send } from "../actions";
@@ -21,6 +22,7 @@ export function Compose({ one, first, counts, days }: Props) {
   const [sure, setSure] = useState(false);
   const [problem, setProblem] = useState("");
   const [busy, start] = useTransition();
+  const example = useContext(Example);
 
   const count = one ? 1 : counts[to];
   // One to lots of people can't be taken back, so it takes two presses.
@@ -28,6 +30,7 @@ export function Compose({ one, first, counts, days }: Props) {
 
   function press() {
     if (ask && body.trim()) return setSure(true);
+    if (example) return example();
     setProblem("");
     start(async () => {
       try {

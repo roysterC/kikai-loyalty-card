@@ -1,9 +1,9 @@
 "use client";
 
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useContext, useState, useTransition } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react";
-import { AppLink } from "@/components/app-link";
+import { AppLink, Example } from "@/components/app-link";
 import { Backs, Colours, Goal, Ideas, Lettering, LiveDesign, Pictures, Stamps, TextColour, usePictures } from "@/components/card/edit";
 import { button, Field, input, Problem, Segments } from "@/components/ui";
 import { NAME_MAX, parseDesign, REWARD_MAX, type CardDesign } from "@/lib/card-design";
@@ -23,6 +23,7 @@ type Props = {
 
 export function Designer({ saved, published, draftKey, save }: Props) {
   const router = useRouter();
+  const example = useContext(Example);
   const kept = useKept(draftKey, saved, parseDesign);
   const design = kept.value;
   const [part, setPart] = useState<Part>("Colour");
@@ -41,6 +42,7 @@ export function Designer({ saved, published, draftKey, save }: Props) {
   const edit = { design, change };
 
   function send(publish: boolean) {
+    if (example) return example();
     setProblem("");
     startSaving(async () => {
       let wrong: string | undefined;
@@ -62,7 +64,7 @@ export function Designer({ saved, published, draftKey, save }: Props) {
   return (
     <div className="flex min-h-dvh flex-col @3xl:min-h-0">
       {/* Stays in view, so every change can be seen as it's made. */}
-      <div className="sticky top-0 z-[5] -mx-4 flex flex-col gap-2 border-b border-line bg-paper px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-5 [@media(max-height:560px)]:static @3xl:static @3xl:mx-0 @3xl:border-0 @3xl:px-0 @3xl:pt-0">
+      <div className="sticky top-0 z-[5] -mx-4 flex flex-col gap-2 border-b border-line bg-paper px-4 pt-[max(12px,var(--page-top))] pb-5 [@media(max-height:560px)]:static @3xl:static @3xl:mx-0 @3xl:border-0 @3xl:px-0 @3xl:pt-0">
         <div className="flex items-center justify-between">
           <AppLink href="/card" className={`${button.quiet} -ml-2 gap-1 px-2! text-muted!`}>
             <CaretLeftIcon aria-hidden="true" size={18} /> Your card

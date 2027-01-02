@@ -28,7 +28,7 @@ export function Nearby({ design, place, wallets }: { design: CardDesign; place: 
   const theme = themeOf(design.colour);
 
   const save = (make: () => Promise<Place | null>) => {
-    if (example) return;
+    if (example) return example();
     setProblem("");
     start(async () => {
       try {

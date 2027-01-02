@@ -35,7 +35,7 @@ export const Back = ({ href, children }: { href: string; children: ReactNode }) 
 export const Figure = ({ n, children }: { n: number; children: ReactNode }) => (
   <div className="flex flex-col-reverse justify-end gap-0.5">
     <dt className="text-sm leading-snug text-muted">{children}</dt>
-    <dd className="text-[26px] leading-[1.15] font-semibold tracking-[-0.02em] tabular-nums">{n.toLocaleString("en-GB")}</dd>
+    <dd className="text-[26px] leading-[1.15] font-semibold tracking-[-0.02em]">{n.toLocaleString("en-GB")}</dd>
   </div>
 );
 

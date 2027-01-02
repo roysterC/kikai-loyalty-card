@@ -123,7 +123,7 @@ function Automatic({ design, auto }: { design: CardDesign; auto: Messaging["auto
     const to = !on[kind];
     setOn({ ...on, [kind]: to });
     setProblem(false);
-    if (example) return;
+    if (example) return example();
     start(async () => {
       try {
         await changeAuto(kind, to);

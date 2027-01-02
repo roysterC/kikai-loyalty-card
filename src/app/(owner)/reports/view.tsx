@@ -12,14 +12,14 @@ export function ReportsView({ design, report, quiet }: { design: CardDesign; rep
   const week = busiest(days);
   const change = before === null ? "" : stamps === before ? "The same as the 30 days before" : `${Math.abs(stamps - before)} ${stamps > before ? "more" : "fewer"} than the 30 days before`;
   return (
-    <div className="flex flex-col gap-4 pt-[calc(env(safe-area-inset-top)+20px)] pb-44 md:pt-0 md:pb-16">
+    <div className="flex flex-col gap-4 pt-(--tab-top) pb-(--tab-bottom)">
       <TabTitle design={design} aside={<span className="text-[15px] text-muted">Last 30 days</span>}>
         Reports
       </TabTitle>
       <Panel className="p-[18px]">
         <h2 className="text-[15px] text-muted">Stamps given</h2>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 text-[15px]">
-          <span className="text-[44px] leading-[1.1] font-semibold tracking-[-0.03em] tabular-nums">{stamps.toLocaleString("en-GB")}</span>
+          <span className="text-[44px] leading-[1.1] font-semibold tracking-[-0.03em]">{stamps.toLocaleString("en-GB")}</span>
           {change}
         </p>
         <div role="img" aria-label={stamps ? `Stamps each day for 30 days. The most was ${most}, on ${day(top!.at)}.` : "No stamps in the last 30 days."} className="mt-5 flex h-[132px] items-end gap-[3px] border-b border-line">

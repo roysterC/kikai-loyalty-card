@@ -18,7 +18,7 @@ export default async function NewMessage({ searchParams }: PageProps<"/messages/
   const one = customers.find((c) => c.id === to);
   const day = (n: number) => new Date(Date.parse(ukToday()) + n * DAY).toISOString().slice(0, 10);
   return (
-    <div className="flex max-w-[600px] flex-col gap-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-12 md:pt-0">
+    <div className="flex max-w-[600px] flex-col gap-4 pt-(--page-top) pb-12">
       <Back href={one ? `/customers/${one.id}` : "/messages"}>{one ? one.name : "Messages"}</Back>
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-[-0.025em] wrap-anywhere">{one ? `Message ${one.name}` : "Write a message"}</h1>
       {one && !one.offers ? (

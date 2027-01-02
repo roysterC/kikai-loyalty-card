@@ -14,7 +14,7 @@ export default async function Messages() {
   const [{ businessId }, { design }] = await Promise.all([requireBusiness(), myProgramme()]);
   const [{ waiting, sent }, { auto, place }] = await Promise.all([listMessages(businessId), getMessaging(businessId)]);
   return (
-    <div className="flex max-w-[600px] flex-col gap-4 pt-[calc(env(safe-area-inset-top)+20px)] pb-44 md:pt-0 md:pb-16">
+    <div className="flex max-w-[600px] flex-col gap-4 pt-(--tab-top) pb-(--tab-bottom)">
       <TabTitle design={design}>Messages</TabTitle>
       <MessagesView design={design} waiting={waiting} sent={sent} auto={auto} place={place} now={new Date()} wallets={{ apple: !!apple(), google: !!google() }} />
     </div>

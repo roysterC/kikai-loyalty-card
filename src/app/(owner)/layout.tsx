@@ -21,7 +21,7 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       {/* Screens go by the room they're given rather than the window, so the product page can show them in a small phone. */}
-      <main className="@container mx-auto max-w-[1040px] px-4 md:px-6 md:pt-10">{children}</main>
+      <main className="@container mx-auto max-w-[1040px] px-4 [--page-top:calc(env(safe-area-inset-top)+12px)] [--tab-bottom:176px] [--tab-top:calc(env(safe-area-inset-top)+20px)] md:px-6 md:pt-10 md:[--page-top:0px] md:[--tab-bottom:64px] md:[--tab-top:0px]">{children}</main>
       <div className="md:hidden">
         <PhoneBar scanReady={scanReady} />
       </div>

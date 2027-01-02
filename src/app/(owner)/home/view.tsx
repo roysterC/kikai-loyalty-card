@@ -16,7 +16,7 @@ const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one
 function Banner({ design, children }: { design: CardDesign; children: ReactNode }) {
   const theme = themeOf(design.colour);
   return (
-    <section className="relative -mx-4 overflow-hidden rounded-b-[32px] px-4 pt-[calc(env(safe-area-inset-top)+20px)] pb-6 @3xl:mx-0 @3xl:rounded-[32px] @3xl:px-8 @3xl:pt-7" style={{ background: theme.body, color: theme.ink }}>
+    <section className="relative -mx-4 overflow-hidden rounded-b-[32px] px-4 pt-[max(20px,var(--tab-top))] pb-6 @3xl:mx-0 @3xl:rounded-[32px] @3xl:px-8 @3xl:pt-7" style={{ background: theme.body, color: theme.ink }}>
       <svg aria-hidden="true" viewBox="0 0 200 200" className="absolute -top-2 -right-6 size-60">
         <use href={`#stamp-${design.stamp}`} x="60" y="62" width="120" height="120" fill={theme.band} transform="rotate(14 120 122)" />
         <use href={`#stamp-${design.stamp}`} x="22" y="48" width="44" height="44" fill={theme.second} opacity="0.5" transform="rotate(-18 44 70)" />
@@ -42,12 +42,12 @@ export function HomeView({ design, report, quiet, ready, now }: HomeData) {
   const weekday = week.findLastIndex((n) => n !== null);
   const also = [today.joined && some(today.joined, "new customer"), today.rewards && `${some(today.rewards, "reward")} given`].filter(Boolean).join(", ");
   return (
-    <div className="pb-44 md:pb-16">
+    <div className="pb-(--tab-bottom)">
       <Banner design={design}>
         <div>
           <p>{DAYS[weekday]}</p>
           <h1 className="mt-0.5 flex items-baseline gap-2 font-semibold">
-            <span className="text-[76px] leading-none tracking-[-0.035em] tabular-nums">{today.stamps}</span>
+            <span className="text-[76px] leading-none tracking-[-0.035em]">{today.stamps}</span>
             <span className="text-[26px] leading-none tracking-[-0.02em]">{today.stamps === 1 ? "stamp" : "stamps"} today</span>
           </h1>
           <p className="mt-2 min-h-[1lh]">{also && `${also}.`}</p>
@@ -57,7 +57,7 @@ export function HomeView({ design, report, quiet, ready, now }: HomeData) {
             const look = !n ? { boxShadow: `inset 0 0 0 1.5px ${theme.ink}`, opacity: n === null ? 0.45 : 0.75 } : i === weekday ? { background: theme.first, color: themeOf(theme.first as `#${string}`).ink } : { background: theme.ink, color: theme.body };
             return (
               <span key={DAYS[i]} className="flex flex-col items-center gap-[5px]">
-                <span className={`grid size-11 place-items-center rounded-full font-semibold tabular-nums ${n && n > 99 ? "text-sm" : "text-[17px]"}`} style={look}>
+                <span className={`grid size-11 place-items-center rounded-full font-semibold ${n && n > 99 ? "text-sm" : "text-[17px]"}`} style={look}>
                   {n || ""}
                 </span>
                 {DAYS[i][0]}
@@ -118,7 +118,7 @@ export function StartView({ design, published, scanned }: { design: CardDesign; 
   const done = steps.filter((s) => s.done).length;
   const theme = themeOf(design.colour);
   return (
-    <div className="pb-44 md:pb-16">
+    <div className="pb-(--tab-bottom)">
       <Banner design={design}>
         <h1 className="max-w-[270px] text-4xl leading-[1.05] font-semibold tracking-[-0.03em]">Get your first customer</h1>
         <div role="img" aria-label={`${done} of 3 steps done`} className="flex items-center gap-2.5 font-medium">
