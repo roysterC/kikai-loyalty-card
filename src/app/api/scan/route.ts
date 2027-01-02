@@ -1,7 +1,12 @@
+import { after } from "next/server";
 import { codeFrom } from "@/lib/customers";
 import { currentScanner } from "@/lib/scanner-session";
 import { giveReward, scan, undo, type ScanResult } from "@/lib/stamps";
 import { isLedgerId, isUuid } from "@/lib/text";
+import { sendUpdates } from "@/lib/wallet/updates";
+
+/** The answer goes back at once. The rest is for telling phones' wallets afterwards. */
+export const maxDuration = 60;
 
 export type ScanAnswer = ScanResult | { result: "switched_off" };
 
@@ -17,6 +22,7 @@ export async function POST(request: Request) {
   if (!scanner) return answer({ result: "switched_off" }, 401);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const by = { scannerId: scanner.id };
+  after(() => sendUpdates());
 
   if (body?.do === "scan" && typeof body.code === "string" && isUuid(body.scanId)) {
     const code = codeFrom(body.code);

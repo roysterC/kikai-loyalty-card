@@ -115,14 +115,25 @@ export function background(trade: TradeName, look: LookName, theme: Theme): Shap
   });
 }
 
-/** One entry per stamp, so each can move by itself when it lands. The last is the reward. */
-export function stamps(goal: Goal, filled: number, stamp: StampName, theme: Theme, small: boolean): Shape[][] {
-  const columns = goal === 6 ? 3 : goal / 2;
-  const r = (goal === 10 ? 25 : 27) - (small ? 4 : 0);
-  const gap = { 6: 74, 8: 70, 10: 64 }[goal];
-  return times(goal, (i) => {
-    const x = 187.5 + ((i % columns) - (columns - 1) / 2) * gap;
-    const y = i < columns ? 39 : 105;
+/** Where the stamps go: `wide` is the card's band, `tall` the almost square picture on Google's card (375 by 295). */
+type Layout = "wide" | "tall";
+const spots: Record<Layout, (goal: Goal) => { r: number; at: [number, number][] }> = {
+  wide: (goal) => {
+    const columns = goal === 6 ? 3 : goal / 2;
+    const gap = { 6: 74, 8: 70, 10: 64 }[goal];
+    return { r: goal === 10 ? 25 : 27, at: times(goal, (i) => [187.5 + ((i % columns) - (columns - 1) / 2) * gap, i < columns ? 39 : 105]) };
+  },
+  tall: (goal) => {
+    const [r, gap, down, rows] = ({ 6: [46, 112, 116, [3, 3]], 8: [38, 100, 90, [3, 2, 3]], 10: [36, 86, 90, [3, 4, 3]] } as const)[goal];
+    return { r, at: rows.flatMap((n, row) => times(n, (i): [number, number] => [187.5 + (i - (n - 1) / 2) * gap, 147.5 + (row - (rows.length - 1) / 2) * down])) };
+  },
+};
+
+/** One entry per stamp, so each can move by itself when it lands. The last is the reward. `small` leaves more of a photo showing. */
+export function stamps(goal: Goal, filled: number, stamp: StampName, theme: Theme, small: boolean, layout: Layout = "wide"): Shape[][] {
+  const { r: full, at } = spots[layout](goal);
+  const r = full - (small ? 4 : 0);
+  return at.map(([x, y], i) => {
     const on = i < filled;
     return [
       fill(circle(x, y, r), on ? theme.ink : theme.band, on ? 1 : 0.9),

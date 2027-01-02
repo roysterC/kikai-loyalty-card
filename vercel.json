@@ -1,4 +1,7 @@
 {
   "regions": ["lhr1"],
-  "crons": [{ "path": "/api/cron/weekly", "schedule": "0 7 * * 1" }]
+  "crons": [
+    { "path": "/api/cron/weekly", "schedule": "0 7 * * 1" },
+    { "path": "/api/cron/wallets", "schedule": "0 3 * * *" }
+  ]
 }

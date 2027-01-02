@@ -12,11 +12,12 @@ beforeAll(async () => {
   [ours, theirs] = [await shop("Ours"), await shop("Theirs")];
   await customer(ours.businessId);
   theirCustomer = await customer(theirs.businessId);
+  await db().query("insert into apple_devices (device_id, customer_id, business_id, push_token) values ('phone', $1, $2, 'ab')", [theirCustomer.id, theirs.businessId]);
   await scan(theirs.businessId, theirCustomer.code, randomUUID(), { scannerId: theirs.scannerId });
   await setOffers(theirs.businessId, theirCustomer.id, "Yes");
 });
 
-const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger"];
+const tables = ["businesses", "programmes", "customers", "consents", "scanners", "ledger", "apple_devices", "wallet_updates"];
 
 test("every table that belongs to a business is locked to it", async () => {
   const { rows } = await db().query<{ table_name: string; rls: boolean }>(

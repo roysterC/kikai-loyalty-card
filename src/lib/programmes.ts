@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { TRADES, type TradeName } from "@/content/stamp-cards";
 import { startingDesign, type CardDesign } from "./card-design";
 import { db, withBusiness } from "./db";
+import { changed } from "./wallet/card";
 
 export type Settings = { minGapMinutes: number; usualGapDays: number; weeklyEmail: boolean };
 
@@ -39,10 +40,12 @@ export function getProgramme(businessId: string): Promise<Programme> {
   });
 }
 
+/** Follow it with sendUpdates, so cards in phones' wallets change too. */
 export async function saveDesign(businessId: string, design: CardDesign, publish: boolean) {
-  await withBusiness(businessId, (client) =>
-    client.query("update programmes set design = $2, published_at = case when $3 then coalesce(published_at, now()) else published_at end where business_id = $1", [businessId, JSON.stringify(design), publish]),
-  );
+  await withBusiness(businessId, async (client) => {
+    await client.query("update programmes set design = $2, design_changed_at = now(), published_at = case when $3 then coalesce(published_at, now()) else published_at end where business_id = $1", [businessId, JSON.stringify(design), publish]);
+    await changed(client, businessId, null);
+  });
 }
 
 export async function saveSettings(businessId: string, s: Settings & { name: string; trade: TradeName }) {

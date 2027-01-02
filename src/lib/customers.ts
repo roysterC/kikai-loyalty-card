@@ -4,6 +4,7 @@ import { db, withBusiness } from "./db";
 import { ownGap, quietFrom } from "./quiet";
 import { isKey } from "./text";
 import { appUrl } from "./urls";
+import { changed } from "./wallet/card";
 
 const newKey = () => randomBytes(16).toString("base64url");
 
@@ -41,14 +42,15 @@ export function join(businessId: string, name: string, email: string, offersWord
   });
 }
 
-export type CardPage = { customerId: string; businessId: string; business: string; joinCode: string; design: CardDesign; name: string; code: string; count: number; offers: boolean };
+export type CardPage = { customerId: string; businessId: string; business: string; joinCode: string; design: CardDesign; name: string; code: string; count: number; offers: boolean; inWallet: boolean };
 
 /** A customer's own card, for whoever holds its link. */
 export async function cardByKey(pageKey: string): Promise<CardPage | null> {
   const { rows } = await db().query<CardPage>(
     `select c.id as "customerId", c.business_id as "businessId", b.name as business, p.join_code as "joinCode", p.design, c.name, c.card_code as code,
             (select coalesce(sum(amount), 0)::int from ledger where customer_id = c.id) as count,
-            exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers
+            exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers,
+            (c.google_made_at is not null or exists (select from apple_devices where customer_id = c.id)) as "inWallet"
      from customers c join businesses b on b.id = c.business_id join programmes p on p.business_id = c.business_id
      where c.page_key = $1`,
     [pageKey],
@@ -73,9 +75,12 @@ export async function setOffers(businessId: string, customerId: string, wording:
   });
 }
 
-/** Removes someone and everything about them. */
+/** Removes someone and everything about them. Follow it with sendUpdates, as Google may hold a copy of their card. */
 export async function removeCustomer(businessId: string, customerId: string) {
-  await withBusiness(businessId, (client) => client.query("delete from customers where business_id = $1 and id = $2", [businessId, customerId]));
+  await withBusiness(businessId, async (client) => {
+    await changed(client, businessId, customerId);
+    await client.query("delete from customers where business_id = $1 and id = $2", [businessId, customerId]);
+  });
 }
 
 export type Customer = {
