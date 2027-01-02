@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { CardDesign } from "./card-design";
 import { db, withBusiness } from "./db";
+import { agreed, type Channel } from "./offers";
 import { ownGap, quietFrom } from "./quiet";
 import { isKey } from "./text";
 import { appUrl } from "./urls";
@@ -26,8 +27,9 @@ export type JoinResult = { pageKey: string; isNew: boolean };
 /**
  * Gives someone a card. An address that already has one gets nothing new: the
  * caller emails them their link and never shows it, as anyone can type an address.
+ * `agreesTo` is the words they said yes to, for each way of getting offers.
  */
-export function join(businessId: string, name: string, email: string, offersWording: string | null): Promise<JoinResult> {
+export function join(businessId: string, name: string, email: string, agreesTo: Partial<Record<Channel, string>>): Promise<JoinResult> {
   return withBusiness(businessId, async (client) => {
     const added = await client.query<{ id: string; page_key: string }>(
       "insert into customers (business_id, name, email, card_code, page_key) values ($1, $2, $3, $4, $5) on conflict (business_id, email) do nothing returning id, page_key",
@@ -37,19 +39,20 @@ export function join(businessId: string, name: string, email: string, offersWord
       const { rows } = await client.query<{ page_key: string }>("select page_key from customers where business_id = $1 and email = $2", [businessId, email]);
       return { pageKey: rows[0].page_key, isNew: false };
     }
-    if (offersWording) await client.query("insert into consents (business_id, customer_id, wording) values ($1, $2, $3)", [businessId, added.rows[0].id, offersWording]);
+    for (const [channel, wording] of Object.entries(agreesTo)) await client.query("insert into consents (business_id, customer_id, channel, wording) values ($1, $2, $3, $4)", [businessId, added.rows[0].id, channel, wording]);
     return { pageKey: added.rows[0].page_key, isNew: true };
   });
 }
 
-export type CardPage = { customerId: string; businessId: string; business: string; joinCode: string; design: CardDesign; name: string; code: string; count: number; offers: boolean; inWallet: boolean };
+export type CardPage = { customerId: string; businessId: string; business: string; joinCode: string; design: CardDesign; name: string; code: string; count: number; offers: Record<Channel, boolean>; googleMade: boolean; inWallet: boolean };
 
 /** A customer's own card, for whoever holds its link. */
 export async function cardByKey(pageKey: string): Promise<CardPage | null> {
   const { rows } = await db().query<CardPage>(
     `select c.id as "customerId", c.business_id as "businessId", b.name as business, p.join_code as "joinCode", p.design, c.name, c.card_code as code,
             (select coalesce(sum(amount), 0)::int from ledger where customer_id = c.id) as count,
-            exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers,
+            jsonb_build_object('email', ${agreed("c.id", "'email'")}, 'google', ${agreed("c.id", "'google'")}) as offers,
+            c.google_made_at is not null as "googleMade",
             (c.google_made_at is not null or exists (select from apple_devices where customer_id = c.id)) as "inWallet"
      from customers c join businesses b on b.id = c.business_id join programmes p on p.business_id = c.business_id
      where c.page_key = $1`,
@@ -64,13 +67,14 @@ export async function countByKey(pageKey: string): Promise<number | null> {
   return rows[0]?.count ?? null;
 }
 
-export async function setOffers(businessId: string, customerId: string, wording: string | null) {
+/** Google Wallet is an extra to email: it can't be had alone, and stopping the emails stops it all. */
+export async function setOffers(businessId: string, customerId: string, wording: string | null, channel: Channel = "email") {
   await withBusiness(businessId, async (client) => {
-    if (!wording) return void (await client.query("update consents set withdrawn_at = now() where business_id = $1 and customer_id = $2 and withdrawn_at is null", [businessId, customerId]));
+    if (!wording) return void (await client.query("update consents set withdrawn_at = now() where business_id = $1 and customer_id = $2 and withdrawn_at is null and ($3 = 'email' or channel = $3)", [businessId, customerId, channel]));
     await client.query(
-      `insert into consents (business_id, customer_id, wording)
-       select $1, $2, $3 where not exists (select from consents where customer_id = $2 and withdrawn_at is null)`,
-      [businessId, customerId, wording],
+      `insert into consents (business_id, customer_id, channel, wording)
+       select $1, $2, $3, $4 where not ${agreed("$2", "$3")} and ($3 = 'email' or ${agreed("$2", "'email'")})`,
+      [businessId, customerId, channel, wording],
     );
   });
 }
@@ -93,6 +97,8 @@ export type Customer = {
   lastStamp: Date | null;
   quietFrom: Date | null;
   offers: boolean;
+  /** Gets them in Google Wallet as well. */
+  googleOffers: boolean;
 };
 
 /**
@@ -103,7 +109,7 @@ export function listCustomers(businessId: string, usualGapDays: number): Promise
   return withBusiness(businessId, async (client) => {
     const { rows } = await client.query<Omit<Customer, "visits" | "lastStamp" | "quietFrom"> & { days: Date[] }>(
       `select c.id, c.name, c.email, c.created_at as joined, coalesce(l.count, 0)::int as count, coalesce(l.days, '{}') as days,
-              exists (select from consents where customer_id = c.id and withdrawn_at is null) as offers
+              ${agreed("c.id", "'email'")} as offers, c.google_made_at is not null and ${agreed("c.id", "'google'")} as "googleOffers"
        from customers c left join (
          select customer_id, sum(n) as count, array_agg(at order by at) filter (where at is not null) as days
          from (
@@ -126,12 +132,13 @@ export const isQuiet = (c: Pick<Customer, "quietFrom">, now = new Date()) => !!c
 
 export type Entry = { id: string; kind: "stamp" | "reward" | "undo"; amount: number; reward: string | null; note: string | null; scanner: string | null; undone: boolean; undoes: string | null; at: Date };
 
-export type CustomerDetail = { id: string; name: string; email: string; joined: Date; count: number; offers: boolean; usualGap: number | null; quietFrom: Date | null; history: Entry[] };
+export type CustomerDetail = { id: string; name: string; email: string; joined: Date; count: number; offers: boolean; googleOffers: boolean; usualGap: number | null; quietFrom: Date | null; history: Entry[] };
 
 export function getCustomer(businessId: string, customerId: string, usualGapDays: number): Promise<CustomerDetail | null> {
   return withBusiness(businessId, async (client) => {
     const { rows } = await client.query<Omit<CustomerDetail, "count" | "usualGap" | "quietFrom" | "history">>(
-      `select id, name, email, created_at as joined, exists (select from consents where customer_id = customers.id and withdrawn_at is null) as offers
+      `select id, name, email, created_at as joined, ${agreed("customers.id", "'email'")} as offers,
+              google_made_at is not null and ${agreed("customers.id", "'google'")} as "googleOffers"
        from customers where business_id = $1 and id = $2`,
       [businessId, customerId],
     );

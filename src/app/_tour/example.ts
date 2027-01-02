@@ -41,7 +41,7 @@ function person([name, count, last, gap, stamps, offers]: (typeof PEOPLE)[number
     if (n >= count - 1 && n < stamps - 1 && (n - count + 1) % design.goal === 0) history.push({ ...row, id: `${i}-${n}r`, kind: "reward", amount: -design.goal, reward: design.reward });
   }
   const days = history.filter((e) => e.kind === "stamp").map((e) => e.at).reverse();
-  return { id: `example-${name.toLowerCase()}`, name, email: `${name.toLowerCase()}@example.com`, count, joined: days[0], visits: days.length, lastStamp: days.at(-1)!, offers, usualGap: ownGap(days), quietFrom: quietFrom(days, USUAL), history };
+  return { id: `example-${name.toLowerCase()}`, name, email: `${name.toLowerCase()}@example.com`, count, joined: days[0], visits: days.length, lastStamp: days.at(-1)!, offers, googleOffers: false, usualGap: ownGap(days), quietFrom: quietFrom(days, USUAL), history };
 }
 
 export function example() {
@@ -66,10 +66,10 @@ export function example() {
     week: [...days.slice(-5).map((d) => d.stamps), null, null],
     latest: customers.filter((c) => [0, 1].includes(Math.round((today - midnight(c.lastStamp!)) / DAY))).slice(0, 3).map((c) => ({ id: c.id, customerId: c.id, name: c.name, count: c.count, at: c.lastStamp!, isNew: c.visits === 1 })),
   };
-  const sent = (id: string, body: string, audience: "everyone" | "quiet", people: number, daysAgo: number) => ({ id, body, audience, to: null, sendOn: "", startedAt: new Date(now.getTime() - daysAgo * DAY), sent: people, waiting: 0, failed: 0 });
+  const sent = (id: string, body: string, audience: "everyone" | "quiet", people: number, daysAgo: number) => ({ id, body, audience, to: null, sendOn: "", startedAt: new Date(now.getTime() - daysAgo * DAY), sent: people, waiting: 0, failed: 0, google: 0 });
   const messages: Omit<MessagesData, "design"> = {
     now,
-    waiting: [{ id: "next", body: "Dahlias are in. Come and pick your own bunch this weekend.", audience: "everyone", to: null, sendOn: new Date(today + DAY).toISOString().slice(0, 10), startedAt: null, sent: 0, waiting: 0, failed: 0 }],
+    waiting: [{ id: "next", body: "Dahlias are in. Come and pick your own bunch this weekend.", audience: "everyone", to: null, sendOn: new Date(today + DAY).toISOString().slice(0, 10), startedAt: null, sent: 0, waiting: 0, failed: 0, google: 0 }],
     sent: [sent("quiet", "We’ve missed you. Your stamps are still on your card.", "quiet", 2, 3), sent("late", "Open late on Thursday, until 8.", "everyone", 61, 9)],
     auto: { last: true, ready: true, quiet: true },
     place: { lat: 0, lng: 0, text: "Fresh tulips today. Pop in for your next stamp." },

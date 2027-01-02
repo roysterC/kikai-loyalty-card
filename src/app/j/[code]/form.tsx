@@ -6,7 +6,8 @@ import { Submit } from "@/components/submit";
 import { Check, Field, input, Problem } from "@/components/ui";
 import { getCard, type JoinState } from "./actions";
 
-export function JoinForm({ code, business, offers }: { code: string; business: string; offers: string }) {
+/** `googleOffers` is null on a phone that can't use Google Wallet. */
+export function JoinForm({ code, business, offers, googleOffers }: { code: string; business: string; offers: string; googleOffers: string | null }) {
   const [state, send] = useActionState<JoinState, FormData>(getCard.bind(null, code), {});
 
   if (state.sentTo)
@@ -28,9 +29,19 @@ export function JoinForm({ code, business, offers }: { code: string; business: s
       <Field label="Email" hint="So you can find your card again on any phone.">
         <input name="email" type="email" required maxLength={254} autoComplete="email" defaultValue={state.email} className={input} />
       </Field>
-      <Check name="offers" defaultChecked={state.offers}>
-        {offers}
-      </Check>
+      <div className="group flex flex-col gap-2">
+        <Check name="offers" defaultChecked={state.offers}>
+          {offers}
+        </Check>
+        {googleOffers && (
+          // Only asked once they've said yes to the first, as it's an extra to it.
+          <div className="hidden group-has-[[name=offers]:checked]:block">
+            <Check name="googleOffers" defaultChecked={state.googleOffers}>
+              {googleOffers}
+            </Check>
+          </div>
+        )}
+      </div>
       {state.problem && <Problem>{state.problem}</Problem>}
       <Submit busy="Making your card…">Get my card</Submit>
       <p className="text-sm text-muted">

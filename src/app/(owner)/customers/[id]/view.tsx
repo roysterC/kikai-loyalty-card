@@ -45,7 +45,7 @@ export function CustomerView({ customer, design, now, cantUndo = false }: { cust
             <Fact label="Email">{customer.email}</Fact>
             <Fact label="Joined">{longDate(customer.joined)}</Fact>
             {customer.usualGap !== null && <Fact label="Usually in">About every {every(customer.usualGap)}</Fact>}
-            <Fact label="Offers">{customer.offers ? "Yes, they’ve agreed" : "No"}</Fact>
+            <Fact label="Offers">{customer.googleOffers ? "Yes, by email and in Google Wallet" : customer.offers ? "Yes, by email" : "No"}</Fact>
           </dl>
         </Panel>
 

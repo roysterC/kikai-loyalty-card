@@ -141,7 +141,7 @@ test("a phone that's switched off, or a link used twice, stops working", async (
 });
 
 test("joining twice gives the same card and says it isn't new", async () => {
-  expect(await join(s.businessId, "Someone else", c.email, "Yes")).toEqual({ pageKey: c.pageKey, isNew: false });
+  expect(await join(s.businessId, "Someone else", c.email, { email: "Yes" })).toEqual({ pageKey: c.pageKey, isNew: false });
   // Typing someone's address mustn't sign them up to offers.
   expect((await listCustomers(s.businessId, 42))[0].offers).toBe(false);
 });

@@ -57,7 +57,7 @@ export async function changedOnDevice(deviceId: string, since: number | null): P
 }
 
 /** Changes when the design does. Raise the number after changing how a design is drawn, or what loyaltyClass sends, so Google gets it again. */
-export const versionOf = (design: CardDesign) => `3-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
+export const versionOf = (design: CardDesign) => `4-${createHash("sha256").update(JSON.stringify(design)).digest("hex").slice(0, 16)}`;
 
 /** What Google was last given for the shop: its design, and where it is. */
 export const shopVersion = ({ design, place }: Pick<WalletCard, "design" | "place">) => versionOf(design) + (place ? `@${place.lat},${place.lng}` : "");
@@ -82,7 +82,7 @@ export function news({ count, last, design: { goal, reward } }: WalletCard): str
 /**
  * Alerts are for a stamp or a reward that has just happened, and nothing
  * else: a new design or a correction arrives quietly. Apple forbids using
- * them for marketing.
+ * them for marketing, so offers go to Google Wallet alone (see offerAtGoogle).
  */
 export const alerts = ({ last }: WalletCard) => !!last?.recent && last.kind !== "undo";
 

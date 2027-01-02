@@ -8,11 +8,11 @@ import { BODY_MAX } from "@/lib/message-text";
 import { send } from "../actions";
 
 type To = "everyone" | "quiet";
-type Props = { one: { id: string; name: string } | null; first: To; counts: { all: number } & Record<To, number>; days: { first: string; last: string } };
+type Props = { one: { id: string; name: string } | null; first: To; counts: { all: number } & Record<To, number>; /** How many of them want it in Google Wallet too. */ inGoogle: Record<To, number>; days: { first: string; last: string } };
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
-export function Compose({ one, first, counts, days }: Props) {
+export function Compose({ one, first, counts, inGoogle, days }: Props) {
   // Made once, so a message sent twice by a shaky connection is one message.
   const [id] = useState(() => crypto.randomUUID());
   const [to, setTo] = useState<To>(first);
@@ -25,6 +25,8 @@ export function Compose({ one, first, counts, days }: Props) {
   const example = useContext(Example);
 
   const count = one ? 1 : counts[to];
+  const google = inGoogle[one ? "everyone" : to];
+  const way = !google ? "by email" : one ? "by email and in Google Wallet" : `by email, and in Google Wallet too for the ${google} who asked for that`;
   // One to lots of people can't be taken back, so it takes two presses.
   const ask = !one && when === "now" && !sure;
 
@@ -67,7 +69,7 @@ export function Compose({ one, first, counts, days }: Props) {
           </span>
         </div>
       )}
-      <Field label="Your message" hint={`${BODY_MAX - body.length} characters left. It goes by email, with a link to their card.`}>
+      <Field label="Your message" hint={`${BODY_MAX - body.length} characters left. It goes ${way}, with a link to their card.`}>
         <textarea value={body} onChange={(e) => change(setBody)(e.target.value)} rows={5} maxLength={BODY_MAX} placeholder="What’s new, or what’s on offer?" className={`${input} resize-none py-3! leading-normal`} />
       </Field>
       <div className="flex flex-col gap-1.5">
